@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work strip test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Inter Tight as a variable font, so the in-between weights from your Readymag text styles (275, 315, 350, 438) exist -->
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@100..900&display=swap" rel="stylesheet">
+<style>
+/* Roanoke Script (P22) for the logo and "human designer". The file sits in local-fonts/, which git ignores:
+   its licence doesn't allow publishing the file. Safari loads it from disk; Chrome needs a local server.
+   For the hosted page, load it from your Adobe Fonts web project instead (ADOBE_KIT below). */
+@font-face{font-family:"Roanoke Script";src:local("Roanoke Script"),local("RoanokeScript"),url("local-fonts/RoanokeScript.ttf") format("truetype");font-display:block}
+/* Laid out like the Readymag page: every position and size is the design px from battystudio.xyz (1026 wide),
+   scaled to the window the same way Readymag scales the page. --u = one design px. */
+:root{--page:#ddd5e9;--ink:#000;--u:calc(100vw / 1026);color-scheme:light}
+html,body{margin:0;background:var(--page);color:var(--ink);overflow-x:clip}
+body{font-family:"Inter Tight",Helvetica,Arial,sans-serif;font-weight:400;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.pg{position:relative;height:calc(var(--u) * var(--ph, 796))}
+.w{position:absolute;margin:0;left:calc(var(--u) * var(--x));top:calc(var(--u) * var(--y));width:calc(var(--u) * var(--w))}
+/* Readymag text styles (weights are the variable-axis values from the live page) */
+.nav{font-size:calc(var(--u) * 20);line-height:calc(var(--u) * 20);letter-spacing:calc(var(--u) * -1);font-weight:315}           /* "lg nav" */
+.sub{font-size:calc(var(--u) * 13);line-height:calc(var(--u) * 24);white-space:nowrap}
+.sub sup{font-size:.833em;line-height:0}
+.p1{font-weight:438}
+.p2{font-weight:275;color:#2c2c2c;text-decoration:line-through;text-decoration-thickness:max(1px,var(--u))}
+.p2 sup{text-decoration:inherit;text-decoration-line:line-through;text-decoration-thickness:max(1px,var(--u))}
+.mm{text-align:right}
+.mm a{text-decoration:underline;text-underline-offset:calc(var(--u) * 6);text-decoration-thickness:max(1px,var(--u))}
+.bio{font-size:calc(var(--u) * 28);line-height:calc(var(--u) * 32);letter-spacing:calc(var(--u) * -1);font-weight:350}             /* "Large" */
+.contact{font-size:calc(var(--u) * 21);line-height:calc(var(--u) * 27);letter-spacing:calc(var(--u) * -.3);font-weight:400;text-align:right;opacity:0;will-change:transform,opacity}   /* "Medium" */
+.contact a{text-decoration:underline;text-underline-offset:calc(var(--u) * 5);text-decoration-thickness:max(1px,var(--u))}
+.logo{display:flex;justify-content:center;align-items:center;height:calc(var(--u) * 52)}
+.logo img.sig{width:calc(var(--u) * 158);height:auto}
+.logo .sig-text{font-family:"Roanoke Script",var(--adobe-family, "Roanoke Script"),serif;font-size:calc(var(--u) * 57);line-height:calc(var(--u) * 52);letter-spacing:calc(var(--u) * -1);white-space:nowrap}
+.strip{left:0;width:100%}
+.rule{height:0;border-top:max(1px,calc(var(--u) * 1.25)) solid var(--ink)}
+/* footer: stuck to the page bottom, as the global widgets on the live site */
+.foot{top:calc(var(--u) * (var(--ph, 796) - var(--b)))}
+/* measured on battystudio.xyz: © line 26/37 -1 wght 350; links 14/18 wght 482 lowercase; asterisks 23px wght 482. Each piece sits at its live x / its glyph top */
+.copy{font-size:calc(var(--u) * 26);line-height:calc(var(--u) * 37);letter-spacing:calc(var(--u) * -1);white-space:nowrap;font-weight:350}
+.copy em{font-style:normal;font-family:"Roanoke Script",var(--adobe-family, "Roanoke Script"),"Inter Tight",sans-serif}   /* Roanoke 26px, -1 tracking: 97.9 design px wide, as live */
+.lk{font-size:calc(var(--u) * 14);line-height:1.21;text-transform:lowercase;white-space:nowrap;font-weight:482;width:auto!important}
+.star{font-size:calc(var(--u) * 23);line-height:1.21;font-weight:482;width:auto!important}
+/* link hover: Readymag's dotted underline (#d285f8, square dots ~1 design px, 1.15 thick) */
+.sub a,.lk{background-repeat:no-repeat;background-position:0 100%;background-size:0% calc(var(--u) * 1.15);
+  background-image:repeating-linear-gradient(90deg,#d285f8 0 var(--u),transparent var(--u) calc(var(--u) * 2))}
+.sub a:hover,.lk:hover,.sub a:focus-visible,.lk:focus-visible{background-size:100% calc(var(--u) * 1.15)}
+/* phones: Readymag has its own phone layout; here everything just stacks */
+@media (max-width:640px){
+  .pg{height:auto;padding-bottom:24px}
+  .w{position:static;width:auto;margin:0 16px}
+  .nav,.sub{font-size:16px;line-height:20px}.sub{font-size:13px}
+  .ltr,.rule{display:none}
+  .strip{margin:16px 0}
+  .bio{font-size:22px;line-height:26px;letter-spacing:-.5px;margin-top:16px}
+  .logo{justify-content:flex-end;height:auto;margin-top:16px}.logo img.sig{width:150px}
+  .contact{font-size:17px;line-height:22px;margin-top:24px}
+  .copy{font-size:17px;line-height:24px;margin-top:32px;white-space:normal}.lk,.star{display:inline-block;margin:8px 0 0 16px;font-size:13px}.star{display:none}
+}
+</style></head><body>
+<main class="pg">
+  <div class="w nav" style="--x:9;--y:1.5;--w:78">my work</div>
+  <div class="w sub p1" style="--x:16;--y:18.5;--w:59"><a href="https://battystudio.xyz/plume">plume<sup>(1)</sup></a></div>
+  <div class="w sub p2" style="--x:17;--y:34.5;--w:70">cubeflow<sup>(2)</sup></div>
+  <img class="w ltr" style="--x:456;--y:9.95;--w:113" src="assets/shared/it-gla-fl.svg" alt="IT GLA FL">
+  <div class="w nav mm" style="--x:930;--y:1.5;--w:86"><a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">my music</a></div>
+  <div class="w strip" style="--x:0;--y:61;--w:1026"><!--SNIPPET--></div>
+  <p class="w bio" style="--x:14;--y:470;--w:435">I work with organizations, artists, &amp; impact agencies to envision a shared language for culture, design,<br>+ creative spaces.</p>
+  <div class="w logo" style="--x:837;--y:487;--w:179"><img class="sig" src="assets/shared/batty-studio-logo.png" alt="batty.studio"></div>
+  <!--ROW2-->
+  <p class="w contact" style="--x:614;--y:642;--w:399">Interested in chatting? <a href="mailto:janelsheehan@gmail.com">Get in touch!</a></p>
+  <div class="w rule foot" style="--x:0;--b:43.5;--w:1026"></div>
+  <p class="w copy foot" style="--x:15.5;--b:43;--w:427">© 2026 batty.studio (<em>human designer</em> :)</p>
+  <a class="w lk foot" style="--x:691.2;--b:23.5" href="https://dribbble.com/battydesigns" target="_blank" rel="noopener">dribbble.com</a>
+  <span class="w star foot" style="--x:783.5;--b:24.8" aria-hidden="true">*</span>
+  <a class="w lk foot" style="--x:806.4;--b:23.5" href="https://soundcloud.com/darkcoretruth/sets" target="_blank" rel="noopener">Soundcloud.com</a>
+  <span class="w star foot" style="--x:923.5;--b:24.8" aria-hidden="true">*</span>
+  <a class="w lk foot" style="--x:946.2;--b:23.5;color:#040303" href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">Subvert.fm</a>
+</main>
+</body></html>

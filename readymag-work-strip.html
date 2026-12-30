@@ -1,0 +1,1251 @@
+<!--
+  batty.studio — ROUTE A: the whole work strip (tiles, labels, scroll/grid switch, lightbox) in one Code widget.
+  Paste everything in this file into: Code widget → "Widget Code".
+  Keep "Use iFrame" OFF (the lightbox needs to reach the page body).
+  To add a project: copy one { … } block in PROJECTS and edit it. That's the whole update.
+-->
+<div class="bw-work" data-bw-root></div>
+
+<style>
+  :root {
+    --bw-bg: #ddd5e9;            /* page lavender, as on battystudio.xyz */
+    --bw-ink: #000;
+    --bw-rule: #000;
+    --bw-font: "Inter Tight", Helvetica, Arial, sans-serif;   /* your Readymag text font (weight 400 everywhere on the site) */
+    --bw-balloon-ink: #ddd5e9;   /* text on the black balloon, as on "featured" */
+    /* the "featured" balloon from the live site: black disc with the highlight cut out */
+    --bw-balloon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill-rule='evenodd' d='M50 0a50 50 0 1 1 0 100A50 50 0 1 1 50 0ZM41.6 13.4C41.4 10.6 45.5 7.6 52 7.3C61 6.9 70 10.2 76.5 15.7C80 18.8 81.6 22.6 80.8 25.6C80.3 27.7 78.8 28.6 77.6 27.6C73 24.1 69.5 20.6 64.5 18.3C59 15.8 52 15.6 45 16C42.8 16.1 41.7 15.2 41.6 13.4Z'/%3E%3C/svg%3E");
+    --bw-script: inherit;        /* optional: your script face for small accents */
+    --bw-ease: cubic-bezier(.2, .7, .15, 1);
+  }
+
+  .bw-work, .bw-work * , .bw-lb, .bw-lb *, .bw-cursor { box-sizing: border-box; }
+  .bw-work {
+    position: relative; width: 100%; height: 100%; pointer-events: none;   /* only the strip itself takes clicks */
+    font-family: var(--bw-font); font-weight: 400; color: var(--bw-ink);
+    --bw-line: max(1px, calc(var(--k, 1) * 1.25px));   /* one weight for every frame and rule: 1.25 design px (Readymag's 1px lines are drawn unsnapped, so they read ~1.2) */
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip; overflow-y: visible;   /* the bat may overhang the top, never widen the page */
+    -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  .bw-track, .bw-switch, .bw-arrow { pointer-events: auto; }
+  .bw-track {
+    display: flex; width: 100%; margin-top: var(--bw-top, 0px);
+    border-bottom: var(--bw-line, max(1px, calc(var(--k, 1) * 1.25px))) solid var(--bw-rule);
+  }
+  .bw-tile {
+    position: relative; display: flex; flex-direction: column;
+    min-width: 0; color: inherit; text-decoration: none; outline: none;
+    container-type: inline-size;
+  }
+  .bw-media {
+    position: relative; height: var(--bw-media-h, 70vh); overflow: hidden;
+    background: #c9bcdb;
+  }
+  .bw-media::after {   /* the 1px black frame your Readymag pictures and video have */
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    border: var(--bw-line, max(1px, calc(var(--k, 1) * 1.25px))) solid #000; border-right-width: 0;   /* neighbours share one line */
+  }
+  .bw-tile:last-child .bw-media::after, .bw-work.is-dealing .bw-media::after, .bw-ix-grid .bw-tile:nth-child(3n) .bw-media::after,
+  .bw-work[data-layout="grid"] .bw-tile:nth-child(3n) .bw-media::after { border-right-width: var(--bw-line, max(1px, calc(var(--k, 1) * 1.25px))); }
+  @media (max-width: 639px) { .bw-work[data-layout="grid"] .bw-tile:nth-child(2n) .bw-media::after { border-right-width: var(--bw-line, max(1px, calc(var(--k, 1) * 1.25px))); } }
+  /* image transform = drift (parallax, set per frame) × base zoom × hover zoom; hover zoom eases via @property */
+  @property --hv { syntax: "<number>"; inherits: true; initial-value: 1; }
+  /* WebGL layer: one canvas per card under its frame; the <img>/<video> stays for layout, playback and no-GL fallback */
+  .bw-glc { position: absolute; left: 0; width: 100%; z-index: 0; display: block; pointer-events: none; }
+  .bw-gl .bw-track { position: relative; z-index: 1; }
+  /* a card WebGL has picked up: its DOM picture + frame go see-through, the canvas underneath draws them */
+  .bw-media.bw-gl-on { background: transparent; transform: none; }
+  .bw-media.bw-gl-on > img, .bw-media.bw-gl-on > video { opacity: 0 !important; }
+  .bw-media.bw-gl-on::after { border-color: transparent; }
+  /* drag bend: while the strip moves, cards turn on a shallow drum (--by, set per frame); lean (--sk) stays available */
+  .bw-media { transform: perspective(calc(var(--k, 1) * 1500px)) rotateY(var(--by, 0deg)) skewX(var(--sk, 0deg)); transform-origin: 50% 100%; }
+  .bw-float { transform: perspective(calc(var(--k, 1) * 1500px)) rotateY(var(--by, 0deg)); }
+  .bw-media > img, .bw-media > video {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; display: block; pointer-events: none;
+    transform: translate3d(var(--px, 0px), 0, 0) scale(calc(var(--s, 1.001) * var(--hv, 1)));
+    transition: --hv .9s var(--bw-ease), filter .6s var(--bw-ease);
+  }
+  .bw-tile:hover .bw-media > img, .bw-tile:hover .bw-media > video,
+  .bw-tile:focus-visible .bw-media > img { --hv: 1.035; }
+
+  .bw-play {
+    position: absolute; left: calc(var(--k, 1) * 12px); bottom: calc(var(--k, 1) * 12px); z-index: 3;
+    width: max(26px, calc(var(--k, 1) * 30px)); height: max(26px, calc(var(--k, 1) * 30px));
+    padding: 0; border: 0; background: none; color: rgb(218, 190, 217); cursor: pointer; pointer-events: auto;
+  }
+  .bw-play svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .bw-play .bw-ring { transform: rotate(-90deg); transform-origin: 28px 28px; }
+  .bw-play .bw-pa { display: none; } .bw-play.is-on .bw-pa { display: inline; } .bw-play.is-on .bw-pl { display: none; }
+  .bw-play:focus-visible { outline: 2px solid var(--bw-balloon-ink); outline-offset: 2px; border-radius: 50%; }
+
+  /* ---- labels row (matches: "name (meta)" right-aligned, rule above) ---- */
+  .bw-label {
+    /* as the live labels: right-aligned under each tile, 6px below it, 15px title + 11px meta on one baseline */
+    height: var(--bw-label-h, 30px); display: flex; align-items: baseline; justify-content: flex-end;
+    gap: .27em; padding: calc(var(--k, 1) * 6px) calc(var(--k, 1) * 6px) 0 .8em; box-sizing: border-box;   /* the tile frame is the line above */
+    font-size: max(11px, calc(var(--k, 1) * 15px)); line-height: calc(var(--k, 1) * 20px); letter-spacing: normal; font-weight: 400;
+    white-space: nowrap; overflow: hidden;
+  }
+  .bw-tx { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: inherit; }
+
+  /* hover: the dotted underline your Readymag links show (#d285f8, square dots, ~3.5px under the baseline) */
+  .bw-tx { --bw-dot: calc(var(--k, 1) * 1px); background-repeat: no-repeat; background-position: 0 100%; background-size: 100% calc(var(--k, 1) * 1.15px);
+    background-image: repeating-linear-gradient(90deg, var(--bw-hover-line, #d285f8) 0 var(--bw-dot), transparent var(--bw-dot) calc(var(--bw-dot) * 2)); background-size: 0% calc(var(--k, 1) * 1.15px); }
+  .bw-tx:hover, .bw-tile:focus-visible .bw-tx { background-size: 100% calc(var(--k, 1) * 1.15px); }   /* only on the text, as Readymag */
+  @media (hover: hover) and (pointer: fine) { .bw-label .bw-g { display: none; } }   /* desktop: the balloon cursor says it; touch keeps the glyph */
+  .bw-label .bw-g { align-self: center; }
+  .bw-m { font-size: calc(11em / 15); flex: 0 0 auto; }   /* 11px next to the 15px title */
+  /* icons are drawn, not typed, so they sit dead-centre in their circles in any font */
+  .bw-i { display: block; width: 62%; height: 62%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .bw-i.inl { display: inline-block; width: .8em; height: .8em; vertical-align: -.06em; margin-left: .15em; }
+  .bw-g {
+    flex: 0 0 auto; display: inline-grid; place-items: center; line-height: 0;
+    width: 1.15em; height: 1.15em; border-radius: 50%; font-size: .8em;
+    transition: transform .5s var(--bw-ease), background .3s, color .3s;
+  }
+  /* glyph language: filled = leaves the page, outlined = opens over the page */
+  .is-case .bw-g { background: var(--bw-ink); color: var(--bw-bg); }
+  .is-lb   .bw-g { border: 1px solid var(--bw-ink); }
+  .is-case:hover .bw-g { transform: translateX(3px) rotate(-45deg); }
+  .is-lb:hover   .bw-g { transform: rotate(90deg); background: var(--bw-ink); color: var(--bw-bg); }
+  /* (hover underline: see .bw-tx above) */
+
+  /* ---- badge: the one "where this goes" signal. OPTIONS.cursor sets how it reacts ----
+     follow = leaves its corner and trails the pointer · expand = grows in place · split = hidden on desktop, bubble cursor instead */
+  .bw-badge {
+    position: absolute; z-index: 2; top: 4%; right: 4%; display: flex; align-items: center; justify-content: center; gap: .3em;
+    width: 24%; min-width: 66px; aspect-ratio: 1; pointer-events: none; white-space: nowrap; line-height: 1; gap: .3em;
+    background: #000; color: var(--bw-balloon-ink); font-size: max(9px, 2.8cqw); -webkit-font-smoothing: antialiased;
+    -webkit-mask: var(--bw-balloon) center / 100% 100% no-repeat; mask: var(--bw-balloon) center / 100% 100% no-repeat;
+    transition: scale .5s var(--bw-ease), opacity .25s;
+  }
+  .bw-badge .bw-i { width: .85em; height: .85em; translate: 0 var(--bw-glyph-drop, .1em); }
+  .bw-badge > span { display: flex; align-items: center; gap: .3em; }
+  .bw-x { display: inline; }
+  .bw-tile:focus-visible .bw-badge, html[data-bw-cursor="expand"] .bw-tile:hover .bw-badge { scale: 1.08; }
+  .bw-on .bw-badge { will-change: translate; }
+  /* split: no badge on desktop until keyboard focus; touch keeps it */
+  @media (hover: hover) and (pointer: fine) {
+    html[data-bw-cursor="split"] .bw-badge { opacity: 0; }
+    html[data-bw-cursor="split"] :focus-visible .bw-badge { opacity: 1; }
+  }
+  .bw-nat:focus-visible { outline: 2px solid var(--bw-ink); outline-offset: -4px; }
+  .bw-nat.is-case .bw-badge { width: 120px; font-size: 15px; }   /* native widgets have no size container: fixed size */
+
+  /* ---- layout: rail (horizontal scroll, peeking next tile) ---- */
+  .bw-work[data-layout="rail"] .bw-track {
+    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;   /* touch keeps native snapping */
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+  }
+  .bw-work[data-layout="rail"] .bw-track::-webkit-scrollbar { display: none; }
+  .bw-work[data-layout="rail"] .bw-tile { flex: 0 0 var(--bw-tile-w, 33.333%); scroll-snap-align: start; }
+  .bw-work[data-layout="rail"].is-dragging .bw-track { scroll-snap-type: none; cursor: grabbing; }
+  .bw-work.is-smooth[data-layout="rail"] .bw-track { scroll-snap-type: none; }   /* desktop: GSAP settles on tiles instead */
+
+  /* ---- visitor view switch: its own slim row under the strip, right-aligned (above the logo) ---- */
+  .bw-switch {
+    position: absolute; right: 0; bottom: 0; z-index: 110; height: var(--bw-switch-h, 40px);
+    display: flex; align-items: center; justify-content: flex-end; gap: .2em; padding: 0 calc(var(--k, 1) * 8px) 0 0;
+    font-size: max(10px, calc(var(--k, 1) * 13px));
+  }
+  .bw-switch button {
+    font: inherit; color: var(--bw-ink); background: none; border: 0; padding: .35em .25em; cursor: pointer; opacity: .55;
+    text-underline-offset: .2em; text-decoration-thickness: 1px; transition: opacity .2s;
+  }
+  .bw-switch button:hover { opacity: 1; }
+  .bw-switch button[aria-pressed="true"] { opacity: 1; text-decoration: underline; }
+  .bw-switch span { opacity: .4; }
+  /* overlay (e.g. the bat) layered on a tile; plays on hover */
+  .bw-media .bw-ov, .bw-float .bw-ov { position: absolute; z-index: 1; pointer-events: none; display: block; }
+  /* floating layer: the bat sits above the strip so it can overhang the top, clipped at its tile's right edge */
+  .bw-float { position: absolute; top: 0; left: 0; z-index: 100; pointer-events: none; }   /* always above the cards, also mid-deal */
+  /* "featured": the cursor's black balloon, parked on the project's top-right corner. Floats down + pulses once when the load-in lands;
+     steps aside while the balloon is your cursor (hovering any tile), so there's only ever one on screen */
+  /* measured from the live widgets: icon 77x76 at x940.3 y55.6 (5.4 over the strip's top, 8.7 in from the tile's right),
+     "featured" 13px weight 438 #ddd5e9, arrow 11px, sitting ~5px below the shape's centre (under its highlight) */
+  .bw-feat {
+    position: absolute; top: calc(var(--k, 1) * -5.4px); right: calc(var(--k, 1) * 8.7px);
+    width: max(66px, calc(var(--k, 1) * 77px)); height: max(65px, calc(var(--k, 1) * 76px));
+    display: flex; align-items: center; justify-content: center; gap: .25em; padding-top: calc(var(--k, 1) * 10px);
+    font-family: var(--bw-font); font-weight: 438; font-size: max(11px, calc(var(--k, 1) * 13px)); line-height: 1; white-space: nowrap;
+    background: #000; color: var(--bw-balloon-ink); -webkit-font-smoothing: antialiased;
+    -webkit-mask: var(--bw-balloon) center / 100% 100% no-repeat; mask: var(--bw-balloon) center / 100% 100% no-repeat;
+    opacity: 0; transition: opacity .3s, scale .45s var(--bw-ease);
+  }
+  .bw-feat .bw-i { width: .8em; height: .8em; translate: 0 var(--bw-glyph-drop, .08em); }   /* the live arrow is 11px next to 13px text */
+  /* Readymag load animation, copied step for step: delay .7s · .8s ease-out fade in + move 3 right / 10 down ·
+     then .5s ease-both steps of scale 90% / 100% (two pulses) */
+  .bw-work.bw-feat-in .bw-feat { opacity: 1; animation: bw-feat-in 2.8s linear .7s backwards; }
+  @keyframes bw-feat-in {
+    0%      { opacity: 0; translate: calc(var(--k, 1) * -3px) calc(var(--k, 1) * -10px); scale: 1; animation-timing-function: ease-out; }
+    28.571% { opacity: 1; translate: 0 0; scale: 1;   animation-timing-function: ease-in-out; }
+    46.429% { scale: .9;  animation-timing-function: ease-in-out; }
+    64.286% { scale: 1;   animation-timing-function: ease-in-out; }
+    82.143% { scale: .9;  animation-timing-function: ease-in-out; }
+    100%    { opacity: 1; translate: 0 0; scale: 1; }
+  }
+  html.bw-cur-on .bw-work .bw-feat { opacity: 0; scale: .6; }
+  .is-feat .bw-badge { display: none; }                                    /* on touch, featured stands in for this tile's badge */
+  .bw-float .bw-ov img, .bw-media .bw-ov img, .bw-media .bw-ov video {
+    position: static; width: 100%; height: auto; object-fit: contain; transform: none !important; transition: none;
+  }
+  /* "shot": stacked frames, one visible at a time (same as a Readymag Shot) */
+  .bw-shot img + img { position: absolute !important; left: 0; top: 0; }
+  .bw-shot img { opacity: 0; }
+  .bw-shot img.on { opacity: 1; }
+  @media (max-width: 639px) { .bw-switch { display: none; } }
+
+
+  /* ---- layout: grid (rows of 3) ---- */
+  .bw-work[data-layout="grid"] .bw-track { flex-wrap: wrap; border-bottom: 0; }
+  .bw-work[data-layout="grid"] .bw-label { border-bottom: var(--bw-line, max(1px, calc(var(--k, 1) * 1.25px))) solid var(--bw-rule); }
+  .bw-work[data-layout="grid"] .bw-tile { flex: 0 0 var(--bw-tile-w, 33.333%); }
+
+  /* ---- rail arrows ---- */
+  /* same icon set as the play button: 56-unit grid, thin ring, 2-unit stroke, no disc.
+     White + difference blend = it inverts whatever sits behind it, so it reads on photos, video and the lavender page alike. */
+  .bw-arrow {
+    position: absolute; top: calc(var(--bw-top, 0px) + var(--bw-media-h) / 2); z-index: 110; translate: 0 -50%;
+    display: grid; place-items: center; padding: 0; line-height: 0; border: 0; background: none;
+    width: max(40px, calc(var(--k, 1) * 38px)); height: max(40px, calc(var(--k, 1) * 38px));   /* 40px+ hit area; the ring itself is ~30 design px like play */
+    color: #fff; mix-blend-mode: difference; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity .35s;
+  }
+  .bw-arrow svg { display: block; width: 80%; height: 80%; overflow: visible; }
+  .bw-arrow .bw-ar { transition: transform .45s var(--bw-ease); }
+  .bw-work:not([data-layout="rail"]) .bw-arrow { display: none; }
+  .bw-lb-nav .bw-i { width: 18px; height: 18px; }
+  .bw-arrow.prev { left: calc(var(--k, 1) * 8px); } .bw-arrow.next { right: calc(var(--k, 1) * 8px); }
+  .bw-arrow.on { opacity: 1; pointer-events: auto; }                       /* always shown while there is more to see: it is the drag cue */
+  .bw-arrow.next:hover .bw-ar { transform: translateX(3px); } .bw-arrow.prev:hover .bw-ar { transform: translateX(-3px); }
+  .bw-arrow.prev { display: none; }
+  .bw-arrow.next { width: max(40px, calc(var(--k, 1) * 40px)); }
+  .bw-arrow .bw-dragi { width: 100%; height: auto; overflow: visible; }
+  .bw-dragi path { stroke: currentColor; stroke-width: var(--bw-line); vector-effect: non-scaling-stroke; stroke-linecap: square; stroke-linejoin: miter; transition: transform .45s var(--bw-ease); }
+  .bw-arrow.next:hover .bw-dragi .l { transform: translateX(-2px); } .bw-arrow.next:hover .bw-dragi .r { transform: translateX(2px); }
+  .bw-arrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 50%; }
+
+  /* ---- cursor follower (mounted on <body>) ---- */
+  .bw-cursor {
+    position: fixed; left: 0; top: 0; z-index: 2147483000; pointer-events: none;
+    width: var(--bw-cur, 104px); height: var(--bw-cur, 104px); margin: 14px 0 0 14px;   /* offset below-right: never covers the click point */
+    display: flex; align-items: center; justify-content: center; gap: .3em; text-align: center; line-height: 1; white-space: nowrap;
+    -webkit-font-smoothing: antialiased;
+    font-family: var(--bw-font); font-weight: 400; font-size: var(--bw-cur-fs, 13px);
+    background: #000; color: var(--bw-balloon-ink);
+    -webkit-mask: var(--bw-balloon) center / 100% 100% no-repeat; mask: var(--bw-balloon) center / 100% 100% no-repeat;
+    opacity: 0; transform: scale(.4); transition: opacity .25s, transform .45s var(--bw-ease), background .25s;
+  }
+  .bw-cursor.on { opacity: 1; transform: scale(1); }
+  /* over dark parts of a tile the balloon turns lavender with black type (the page's own two colours, swapped) */
+  .bw-cursor { transition: opacity .25s, transform .45s var(--bw-ease), background .3s, color .3s; }
+  .bw-cursor.inv, .is-dark .bw-badge, .is-dark + .bw-featf .bw-feat { background: var(--bw-balloon-ink); color: #000; }
+  .bw-cursor .bw-i { width: .85em; height: .85em; translate: 0 var(--bw-glyph-drop, .1em); }   /* sit on the text's x-height centre, not the line box */
+  @media (hover: none), (pointer: coarse) { .bw-cursor { display: none; } }
+
+  /* ---- lightbox (mounted on <body>) ---- */
+  .bw-lb {
+    position: fixed; inset: 0; z-index: 2147483001; display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto; font-family: var(--bw-font); color: var(--bw-ink);
+    background: rgba(215, 205, 229, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    opacity: 0; visibility: hidden; transition: opacity .45s var(--bw-ease), visibility 0s .45s;
+    overscroll-behavior: contain;
+  }
+  .bw-lb.open { opacity: 1; visibility: visible; transition: opacity .45s var(--bw-ease); }
+  .bw-lb-top, .bw-lb-bot {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 1em;
+    padding: 16px 22px; font-size: clamp(15px, 1.4vw, 24px); letter-spacing: -.01em;
+  }
+  .bw-lb-top { border-bottom: 1px solid var(--bw-rule); }
+  .bw-lb-bot { border-top: 1px solid var(--bw-rule); font-size: clamp(12px, 1vw, 16px); }
+  .bw-lb-title small { font-size: .7em; }
+  .bw-lb button {
+    font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0;
+  }
+  .bw-lb-close { text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+  .bw-lb-stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; padding: 3vh 5vw; touch-action: pan-y; }
+  .bw-lb-fig { margin: 0; position: absolute; inset: 3vh 5vw; min-height: 0; display: flex; align-items: center; justify-content: center; }   /* definite box, so tall video/images fit instead of pushing past the bottom bar */
+  .bw-lb-fig img, .bw-lb-fig video {
+    max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block;
+    clip-path: inset(0 0 0 0 round 22px);
+    animation: bw-in .8s var(--bw-ease) both;
+  }
+  @keyframes bw-in {
+    from { clip-path: inset(12% 8% 12% 8% round 22px); transform: translateY(18px) scale(.98); opacity: 0; }
+    to   { clip-path: inset(0 0 0 0 round 22px); transform: none; opacity: 1; }
+  }
+  .bw-lb-nav {
+    position: absolute; top: 50%; translate: 0 -50%; width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid var(--bw-ink) !important; display: grid; place-items: center; font-size: 18px !important; line-height: 0;
+    background: var(--bw-bg) !important; transition: background .25s, color .25s;
+  }
+  .bw-lb-nav:hover { background: var(--bw-ink) !important; color: var(--bw-bg) !important; }
+  .bw-lb-nav.prev { left: 1.4vw; } .bw-lb-nav.next { right: 1.4vw; }
+  .bw-lb-nav[hidden] { display: none; }
+  .bw-lb-count { font-variant-numeric: tabular-nums; }
+  /* shown instead of the browser's broken-image icon when a URL doesn't load */
+  .bw-missing img, .bw-missing video { display: none; }
+  .bw-miss {
+    position: absolute; inset: 0; display: grid; place-content: center; gap: .4em; padding: 1.2em;
+    text-align: center; background: #c9bcdb; color: var(--bw-ink); font-size: 14px; line-height: 1.3;
+  }
+  .bw-miss b { font-weight: 400; font-size: 1.4em; }
+  .bw-miss code { font-size: 11px; opacity: .75; overflow-wrap: anywhere; }
+  .bw-lb-fig.bw-missing { min-height: 50vh; }
+  .bw-lb-cap { text-align: right; max-width: 70ch; }
+
+  /* ---- grid view: a full-screen index over the page (Readymag widgets can't be pushed down) ---- */
+  .bw-index {
+    position: fixed; inset: 0; z-index: 2147482990; overflow-y: auto; overscroll-behavior: contain;
+    background: rgba(215, 205, 229, .97); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    font-family: var(--bw-font); color: var(--bw-ink);
+    opacity: 0; visibility: hidden; transition: opacity .4s var(--bw-ease), visibility 0s .4s;
+  }
+  .bw-index.open { opacity: 1; visibility: visible; transition: opacity .4s var(--bw-ease); }
+  .bw-ix-top {   /* sizes are design px x page scale (--k), like the rest of the site: 20px nav, -1px tracking */
+    position: sticky; top: 0; z-index: 3; display: flex; align-items: flex-start; justify-content: space-between; gap: 1em;
+    min-height: calc(var(--k) * 50px); padding: calc(var(--k) * 1px) calc(var(--k) * 10px) calc(var(--k) * 8px);
+    background: var(--bw-bg); border-bottom: 1px solid var(--bw-rule);
+    font-size: max(15px, calc(var(--k) * 20px)); line-height: calc(var(--k) * 20px); letter-spacing: calc(var(--k) * -1px);
+  }
+  .bw-ix-top small { font-size: calc(13em / 20); letter-spacing: normal; }
+  /* /plume: "batty.studio", 38px, -1px tracking, centred, widget top at -5px, 52px line */
+  .bw-ix-logo {
+    position: absolute; left: 50%; top: calc(var(--k) * -5px); translate: -50% 0; white-space: nowrap; pointer-events: none;
+    font-family: var(--bw-logo-font, serif); font-weight: 400; font-size: calc(var(--k) * 38px); line-height: calc(var(--k) * 52px);
+    letter-spacing: calc(var(--k) * -1px); color: rgb(4, 3, 3);
+  }
+  img.bw-ix-logo { width: calc(var(--k) * 96px); height: auto; top: calc(var(--k) * 6px); }
+  .bw-ix-top button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+  .bw-ix-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .bw-ix-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .bw-ix-grid { grid-template-columns: minmax(0, 1fr); } }
+  .bw-ix-grid .bw-tile { border-bottom: var(--bw-line, max(1px, calc(var(--k, 1) * 1.25px))) solid var(--bw-rule); }
+  .bw-ix-grid .bw-media { height: auto; aspect-ratio: var(--bw-ratio, .977); }
+  .bw-ix-grid .bw-label { height: calc(var(--k) * 48px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bw-work *, .bw-lb *, .bw-cursor, .bw-index { transition: none !important; animation: none !important; }
+  }
+</style>
+
+<script>
+(function boot() {
+  // waits for <body> so it also works when pasted into the project-wide code fields
+  if (!document.body) { document.addEventListener("DOMContentLoaded", boot); return; }
+  /* ------------------------------------------------------------------
+     EDIT HERE. One block per project, in display order.
+     type: "case"     → tile links to a page (href). Filled ● indicator.
+     type: "lightbox" → tile opens an overlay with `images`. Outlined ○ indicator.
+     thumb: image URL (jpg/webp). video: optional looping mp4 shown in the tile.
+     images: what the lightbox shows (can differ from the thumb). Strings or
+             { src, alt, caption }. .mp4/.webm entries play as video.
+  ------------------------------------------------------------------ */
+  var ASSET = "https://cdn.jsdelivr.net/gh/YOUR_GITHUB_NAME/YOUR_REPO@main/";
+
+  /*PROJECTS_START*/
+  var PROJECTS = [
+    { slug: "cubeflow", title: "cubeflow", meta: "coming soon", type: "lightbox",
+      thumb: ASSET + "cubeflow-thumb.jpg", video: ASSET + "cubeflow-loop.mp4",
+      images: [
+        { src: ASSET + "cubeflow-01.jpg", alt: "cubeflow key visual", caption: "cubeflow — identity in progress" }
+      ] },
+    { slug: "batty-sound", title: "batty.sound", meta: "subvert.fm", type: "lightbox",
+      thumb: ASSET + "battysound-thumb.jpg", video: ASSET + "battysound-loop.mp4",
+      images: [ ASSET + "battysound-01.jpg", ASSET + "battysound-02.jpg" ],
+      // optional: the bat as part of the tile, so it scrolls with it. Delete this line to keep the bat a Readymag widget.
+      overlay: { frames: [ ASSET + "bat-1.png", ASSET + "bat-2.png", ASSET + "bat-3.png" ], fps: 12,
+                 left: "22%", top: "0%", width: "62%" } },
+    { slug: "plume", title: "plume", meta: "case study", type: "case",
+      href: "/plume", thumb: ASSET + "plume-thumb.jpg" },
+    { slug: "aspca", title: "aspca", meta: "placeholder", type: "lightbox",
+      thumb: ASSET + "aspca-thumb.jpg", images: [ ASSET + "aspca-01.jpg" ] },
+    { slug: "slowly-slowly", title: "slowly slowly", meta: "placeholder", type: "lightbox",
+      thumb: ASSET + "slowly-slowly-thumb.jpg", images: [ ASSET + "slowly-slowly-01.jpg" ] },
+    { slug: "nrdc-our-planet", title: "nrdc", meta: "our planet", type: "lightbox",
+      thumb: ASSET + "nrdc-our-planet-thumb.jpg", images: [ ASSET + "nrdc-our-planet-01.mp4" ] }
+  ];
+  /*PROJECTS_END*/
+
+  var OPTIONS = {
+    layout: "rail",        // this page's view: "rail" (scroll page) | "grid" (grid page)
+    gridMode: "page",      // "page": grid is its own Readymag page (below) | "overlay": full-screen over this page | "fit": squeezes into the widget box
+    scrollPage: "/",       // page mode: address of the scroll page (your homepage)
+    gridPage: "/grid",     // page mode: address of the grid page (duplicate of the homepage)
+    grid2Page: "",         // page mode: address of a second grid layout to compare ("" = no "grid 2" in the switcher)
+    view: "",              // which switcher word is underlined on this page when it differs from layout ("grid2" on the grid 2 page)
+    row2: "[data-bw-row2]",// grid page: projects 4+ go into this element (a second Code widget under the bio / logo)
+    switcher: true,        // show the "scroll / grid" toggle to visitors
+    switchH: 27,           // design px row under the strip for that toggle (the gap down to your bio at y 470)
+    peek: 28,              // scroll: design px of the 4th tile showing at the right, just enough to say "drag →" (0 = use "visible")
+    visible: 3.3,          // scroll, when peek is 0: tiles in view
+    tileH: 352,            // design px tile height, as your original tiles (0 = from ratio); phones always use ratio
+    ratio: 0.977,          // tile width / height, measured from your original tiles (keeps the same crop)
+    keepRatio: true,       // true: tile height follows the ratio; the console prints the widget height to use
+    overhang: 0,           // px of empty space above the strip for the bat to overhang into (raise if Readymag clips it)
+    textScale: 1,          // multiply all strip text sizes (e.g. 0.9 = 10% smaller)
+    // motion (needs GSAP on the page; without it everything still works, just without these)
+    intro: "deal",         // strip load-in, one tile at a time: "deal" | "focus" | "none"
+    webgl: false,          // WebGL planes: cards bend while the strip or page moves (flat and identical at rest)
+    glMotion: "ribbon-in-curve-drag",   // how they bend: "ribbon-in-curve-drag" (ribbon on load-in, then curve when dragged) | "curve" (drum) | "ribbon" (film edges curl) | "flex" (each card on its own spring)
+    dragCue: true,         // (unused now: the <-> sits on the right of the strip, where the arrow was)
+    dragHint: true,        // once the load-in lands, the strip nudges left and springs back so it reads as draggable (stops if they touch it first)
+    gridIntro: "focus",    // grid load-in each time it opens (deal is a rail idea, so the grid uses focus)
+    designW: 1026,         // your Readymag page width; outside Readymag, sizes scale from it
+    logo: { text: "batty.studio", font: '"Roanoke Script", "p22-roanoke-script", hwwt', img: "" },   // grid header; copies the font of your on-page logo when it finds one
+    smooth: true,          // desktop: momentum drag, glide-and-settle on tiles, eased arrows
+    parallax: 0,           // images drift inside their tiles as the strip moves (needs zoom to hide the edges; 0 = off, as Readymag)
+    videoAutoplay: false,  // false = poster on load, plays when the visitor presses play (as your Readymag video)
+    skew: 0,               // max lean in degrees at full speed (0 = off; bend replaces it)
+    bend: 9,               // max turn in degrees for the cards at the strip's edges while dragging / throwing (0 = off)
+    labelH: 30,            // design px label row: tile bottom (413) to the rule under the labels (443) on the live page
+    renderStrip: true,     // false = lightbox + cursor only, for native Readymag widgets linked to #lb-slug
+    cursor: "split",       // "follow" (badge becomes the cursor) | "expand" (badge grows in place) | "split" (bubble cursor, badge on touch only)
+    nativeBadges: false,   // true = add badges to linked Readymag widgets (Route B); remove the hand-placed "featured" circle then
+    caseLinks: ["/plume"], // links to these count as "case study" (native widgets and the split-mode cursor)
+    caseLabel: "case study",
+    featuredLabel: "featured",
+    toneDark: 42,          // cursor / badge flip to lavender where a tile is darker than this (0 black, 100 white)   // text in the black "featured" balloon on a project with featured: true
+    lbLabel: "view&nbsp;+"
+  };
+  /*OPTIONS_END*/
+
+  var root = document.querySelector("[data-bw-root]:not([data-bw-ready])");
+  if (!root && OPTIONS.renderStrip) return;
+  if (!root) { root = document.createElement("div"); root.className = "bw-work"; root.setAttribute("data-bw-root", ""); document.body.appendChild(root); }
+  if (window.__bwRoute) { console.warn("[bw-work] route " + window.__bwRoute + " is already running on this page — use one route only, remove the other paste."); return; }
+  window.__bwRoute = OPTIONS.renderStrip ? "A" : "B";
+  console.info("[bw-work] route " + window.__bwRoute + " running, " + PROJECTS.length + " projects");
+  if (OPTIONS.renderStrip && (root.parentElement === document.body || root.parentElement === document.head))
+    console.warn("[bw-work] Route A is in the project-wide code, so it has no box to draw in. Paste it into a Code widget on the page instead.");
+  root.setAttribute("data-bw-ready", "1");
+  if (!OPTIONS.renderStrip) { root.style.height = "0"; root.style.pointerEvents = "none"; }   // Route B: draws nothing, blocks nothing
+  var BY = {}; PROJECTS.forEach(function (p) { BY[p.slug] = p; });
+  var fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var isSafari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+  var MODE = OPTIONS.cursor || "follow";
+  if (MODE === "follow" && reduce) MODE = "expand";            // reduced motion: nothing chases the pointer
+  document.documentElement.setAttribute("data-bw-cursor", MODE);
+  var ICON = {
+    plus: '<svg class="bw-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
+    right: '<svg class="bw-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg>',
+    navR: '<svg viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2"/><path class="bw-ar" d="M19 28h18M30.5 21.5 37 28l-6.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    drag: '<svg class="bw-dragi" viewBox="0 0 30 10" fill="none" aria-hidden="true"><path class="l" d="M11 5H1.5M5 1.5 1.5 5 5 8.5"/><path class="r" d="M19 5h9.5M25 1.5 28.5 5 25 8.5"/></svg>',
+    navL: '<svg viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2"/><path class="bw-ar" d="M37 28H19M25.5 21.5 19 28l6.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    left: '<svg class="bw-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8h-11M7 3.5 2.5 8 7 12.5"/></svg>'
+  };
+  var inl = function (svg) { return svg.replace('class="bw-i"', 'class="bw-i inl"'); };
+  function avg(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  var isVid = function (s) { return /\.(mp4|webm|mov)(\?|$)/i.test(s); };
+  var norm = function (it) { return typeof it === "string" ? { src: it, alt: "" } : it; };
+  // play / pause drawn as on your Readymag video widget: icon + faint ring + progress arc
+  var PLAY = '<button type="button" class="bw-play" aria-label="Play video"><svg viewBox="0 0 56 56" fill="none" aria-hidden="true">' +
+    '<path class="bw-pl" d="M21 34.7V21.3c0-2.33 2.54-3.77 4.54-2.57l11.17 6.7c1.94 1.17 1.94 3.98 0 5.15l-11.17 6.7c-2 1.2-4.54-.24-4.54-2.57Z" fill="currentColor" stroke="currentColor" stroke-width="2"/>' +
+    '<path class="bw-pa" d="M23 20v16M33 20v16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" opacity=".1"/>' +
+    '<circle class="bw-ring" cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="144.51" stroke-dashoffset="0"/></svg></button>';
+  var videosReady = false;                                   // tiles show their poster until the load-in has finished
+  function wireVideo(scope, auto) {
+    scope.querySelectorAll(".bw-media > video").forEach(function (v) {
+      var b = v.parentNode.querySelector(".bw-play"), ring = b && b.querySelector(".bw-ring"), raf = 0;
+      if (!b || v._bw) return; v._bw = 1;
+      function draw() { if (v.duration) ring.style.strokeDashoffset = (144.51 * (1 - v.currentTime / v.duration)).toFixed(2); raf = v.paused ? 0 : requestAnimationFrame(draw); }
+      v.addEventListener("play", function () { b.classList.add("is-on"); b.setAttribute("aria-label", "Pause video"); if (!raf) draw(); });
+      v.addEventListener("pause", function () { b.classList.remove("is-on"); b.setAttribute("aria-label", "Play video"); });
+      b.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopPropagation();             // the tile link stays put
+        if (v.paused) { v._userPaused = false; v._started = true; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } else { v._userPaused = true; v.pause(); }
+      });
+      b.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+      if (auto) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
+    });
+  }
+  function tryPlay(v) { if (videosReady && !v._userPaused && v._inView && (OPTIONS.videoAutoplay || v._started)) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } }
+  function releaseVideos() { videosReady = true; root.querySelectorAll(".bw-media > video").forEach(tryPlay); }
+  function pageScale() {                                    // Readymag's own page scale (design px → screen px)
+    var e = document.querySelector("[pagescale]"); var s = e && parseFloat(e.getAttribute("pagescale"));
+    return s || window.innerWidth / (OPTIONS.designW || 1026);
+  }
+  var inRM = !!root.closest(".rmwidget");
+
+  /* ---------- strip ---------- */
+  var track, prevBtn, nextBtn, dragged = false, autoH = null, floats = [], ix = null;
+  if (OPTIONS.renderStrip) {
+    root.setAttribute("data-layout", OPTIONS.layout);
+    track = document.createElement("div"); track.className = "bw-track";
+    PROJECTS.forEach(function (p) {
+      var a = document.createElement("a");
+      var isCase = p.type === "case";
+      a.className = "bw-tile " + (isCase ? "is-case" : "is-lb");
+      a.href = isCase ? p.href : "#lb-" + p.slug;
+      a.setAttribute("data-slug", p.slug);
+      a.setAttribute("aria-label", p.title + (isCase ? " — read the case study" : " — open gallery"));
+      if (isCase && p.newTab) { a.target = "_blank"; a.rel = "noopener"; }
+      if (p.cursor) a.setAttribute("data-cur", p.cursor);                 // per-project cursor word (e.g. "listen")
+      if (p.tone) a.setAttribute("data-tone", p.tone.join(","));          // 4x4 lightness map (built from the thumb): flips the balloon over dark areas
+      if (p.tone && avg(p.tone) < OPTIONS.toneDark) a.classList.add("is-dark");
+      var media = '<div class="bw-media">' +
+        (p.video && !reduce
+          ? '<video muted loop playsinline preload="metadata" poster="' + (p.thumb || "") + '" src="' + p.video + '"></video>' + PLAY
+          : '<img alt="" decoding="async" src="' + p.thumb + '">') +
+        (p.overlay && !p.overlay.float ? overlayHTML(p.overlay) : "") +
+        badgeHTML(isCase, p.cursor) + "</div>";
+      a.innerHTML = media +
+        '<span class="bw-label"><span class="bw-tx"><span class="bw-t">' + p.title + "</span>" +
+        (p.meta ? ' <span class="bw-m">(' + p.meta + ")</span>" : "") + "</span>" +
+        '<span class="bw-g" aria-hidden="true">' + (isCase ? ICON.right : ICON.plus) + "</span></span>";
+      a.addEventListener("pointerenter", function () {
+        if (!isCase && p.images && p.images[0]) { var im = new Image(); im.src = norm(p.images[0]).src; }
+      });
+      if (p.overlay && p.overlay.float) {
+        var fl = document.createElement("div"); fl.className = "bw-float"; fl.innerHTML = overlayHTML(p.overlay);
+        floats.push({ el: fl, tile: a }); wireOverlay(a, p.overlay, fl);
+      } else if (p.overlay) wireOverlay(a, p.overlay);
+      if (p.featured) {                                                    // the black "featured" balloon: rides above the tile like the bat (can overhang the top)
+        a.classList.add("is-feat");
+        var ff = document.createElement("div"); ff.className = "bw-float bw-featf";
+        ff.innerHTML = '<span class="bw-feat" aria-hidden="true"><span>' + OPTIONS.featuredLabel + "</span>" + ICON.right + "</span>";
+        floats.push({ el: ff, tile: a });
+      }
+      wireFollow(a, a.querySelector(".bw-media"));
+      var m = a.querySelector(".bw-media img, .bw-media video");
+      m.addEventListener("error", function () { missing(a.querySelector(".bw-media"), p.video && !reduce ? p.video : p.thumb, p.title); });
+      track.appendChild(a);
+    });
+    if (OPTIONS.gridMode === "page" && OPTIONS.layout === "grid") mountRow2();
+    autoH = root.offsetHeight < 80;                          // widget/container gave no height → size from width
+    root.appendChild(track);
+    floats.forEach(function (f) { root.appendChild(f.el); });
+
+    {
+      prevBtn = mkArrow("prev", ICON.navL, -1); nextBtn = mkArrow("next", ICON.drag, 1);   // prev stays hidden: the <-> on the right is the only control
+      track.addEventListener("scroll", function () { syncArrows(); placeFloats(); onScrollIdle(); }, { passive: true });
+      // mouse drag (trackpads/touch scroll natively; vertical wheel is left alone so the page never gets stuck)
+      var sx = 0, sl = 0, down = false;
+      ["pointerdown", "wheel", "touchstart", "keydown"].forEach(function (ev) { root.addEventListener(ev, function () { touched = true; }, { passive: true, capture: true }); });
+      track.addEventListener("pointerdown", function (e) {
+        if (e.pointerType !== "mouse" || e.button !== 0 || root.getAttribute("data-layout") !== "rail") return;
+        down = true; dragged = false; sx = e.clientX; sl = track.scrollLeft; samples = []; killGlide();
+      });
+      window.addEventListener("pointermove", function (e) {
+        if (!down) return;
+        var dx = e.clientX - sx;
+        if (!dragged && Math.abs(dx) > 6) { dragged = true; root.classList.add("is-dragging"); }
+        if (dragged) { killGlide(); track.scrollLeft = sl - dx; sampleDrag(); e.preventDefault(); }
+      });
+      window.addEventListener("pointerup", function () {
+        if (!down) return; down = false;
+        if (dragged) {
+          root.classList.remove("is-dragging");
+          setTimeout(function () { dragged = false; }, 0);
+          throwRelease();
+        }
+      });
+      track.addEventListener("dragstart", function (e) { e.preventDefault(); });
+    }
+
+    // only play loops that are on screen
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (ents) {
+        ents.forEach(function (en) {
+          var v = en.target; v._inView = en.isIntersecting; if (en.isIntersecting) tryPlay(v); else v.pause();
+        });
+      }, { threshold: 0.15 });
+      root.querySelectorAll(".bw-media > video").forEach(function (v) { io.observe(v); });
+      if (r2) r2.querySelectorAll(".bw-media > video").forEach(function (v) { io.observe(v); });
+    }
+    wireVideo(root, false);
+
+    if (OPTIONS.switcher) {
+      try { var saved = localStorage.getItem("bw-layout"); if (OPTIONS.gridMode === "fit" && (saved === "rail" || saved === "grid")) OPTIONS.layout = saved; } catch (e) {}
+      var sw = document.createElement("div"); sw.className = "bw-switch"; sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "view");
+      sw.innerHTML = '<button type="button" data-l="rail">scroll</button><span>/</span><button type="button" data-l="grid">grid</button>' +
+        (OPTIONS.gridMode === "page" && OPTIONS.grid2Page ? '<span>/</span><button type="button" data-l="grid2">grid 2</button>' : "");
+      sw.addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        var l = b.getAttribute("data-l");
+        if (OPTIONS.gridMode === "page") { if (l !== (OPTIONS.view || OPTIONS.layout)) location.href = l === "grid2" ? OPTIONS.grid2Page : l === "grid" ? OPTIONS.gridPage : OPTIONS.scrollPage; return; }
+        if (OPTIONS.gridMode === "overlay") { if (l === "grid") openIndex(); else closeIndex(); return; }
+        try { localStorage.setItem("bw-layout", l); } catch (er) {}
+        window.bwSetLayout(l);
+      });
+      root.appendChild(sw);
+    }
+    var ro = new ResizeObserver(layout); ro.observe(root); layout();
+    if (OPTIONS.smooth && fine) root.classList.add("is-smooth");
+    setTimeout(function () { initGL(); whenGsap(startMotion); armIntro(); }, 0);   // after the motion helpers below are defined
+  }
+  if (fine && MODE === "split") initCursor();
+  if (OPTIONS.nativeBadges) { decorateNative(); watchNative(); }
+
+  /* ---------- grid page: second row in its own box (Readymag can't push widgets down, so it gets its own Code widget) ---------- */
+  var r2, r2Tiles = r2Tiles || [];   // no reset here: mountRow2() may already have run above
+  function mountRow2() {
+    r2Tiles = [].slice.call(track.querySelectorAll(".bw-tile")).slice(3);
+    if (!r2Tiles.length) return;
+    r2Tiles.forEach(function (t) { t.remove(); });           // off row 1 straight away, so nothing jumps
+    var n = 0;
+    (function find() {
+      var host = document.querySelector(OPTIONS.row2);
+      if (!host) {
+        if (++n < 50) return setTimeout(find, 100);          // Readymag may add the other widget a moment later (5s max)
+        console.warn("[bw-work] no " + OPTIONS.row2 + " on this page: projects 4+ stay in row 1. Add a Code widget under the bio / logo with <div data-bw-row2></div>.");
+        r2Tiles.forEach(function (t) { track.appendChild(t); }); layout(); return;
+      }
+      r2 = document.createElement("div"); r2.className = "bw-work bw-row2"; r2.setAttribute("data-layout", "grid");
+      var t2 = document.createElement("div"); t2.className = "bw-track"; r2.appendChild(t2);
+      r2Tiles.forEach(function (t) { t2.appendChild(t); });
+      host.appendChild(r2);
+      wireVideo(r2, false);
+      if (typeof io !== "undefined" && io) r2.querySelectorAll(".bw-media > video").forEach(function (v) { io.observe(v); });
+      new ResizeObserver(layoutRow2).observe(r2); layoutRow2();
+      armRow2Intro();
+    })();
+  }
+  function cols(W) { return W < 640 ? 2 : 3; }               // phones: two across
+  function layoutRow2() {
+    if (!r2) return;
+    var W = r2.offsetWidth, c = cols(W), rows = Math.ceil(r2Tiles.length / c), inRM2 = !!r2.closest(".rmwidget");
+    var kk = inRM2 ? 1 : W / (OPTIONS.designW || 1026), L = Math.round(OPTIONS.labelH * kk);
+    var mediaH = OPTIONS.tileH && W >= 640 ? OPTIONS.tileH * kk : W / c / OPTIONS.ratio, H = Math.round(rows * (mediaH + L));
+    r2.style.height = H + "px";
+    if (r2._h !== H) { r2._h = H; console.info("[bw-work] row 2 height " + H + "px at width " + W + "px: set the row 2 Code widget to this height."); }
+    var st = r2.style;
+    st.setProperty("--bw-top", "0px"); st.setProperty("--bw-switch-h", "0px"); st.setProperty("--bw-media-h", mediaH + "px");
+    st.setProperty("--bw-label-h", L + "px"); st.setProperty("--bw-tile-w", (100 / c) + "%"); st.setProperty("--bw-ratio", OPTIONS.ratio);
+    st.setProperty("--k", ((inRM2 ? 1 : W / (OPTIONS.designW || 1026)) * (OPTIONS.textScale || 1)).toFixed(4));
+  }
+  function armRow2Intro() {
+    if (reduce) return;
+    whenGsap(function (gs) {
+      var tl = introTiles(r2Tiles, true); if (!tl) return;
+      tl.pause(0);
+      var o = new IntersectionObserver(function (ents) { if (ents.some(function (e) { return e.isIntersecting; })) { o.disconnect(); tl.play(0); } }, { threshold: 0 });   // any visible sliver plays it (grid 2 shows only the top of row 2 at first)
+      o.observe(r2);
+    });
+  }
+
+  function mkArrow(cls, txt, dir) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "bw-arrow " + cls; b.innerHTML = txt;
+    b.setAttribute("aria-label", dir < 0 ? "previous projects" : "more projects");
+    b.addEventListener("click", function () { var w = tileW(), atEnd = dir > 0 && track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+      glideTo(atEnd ? 0 : (Math.round(track.scrollLeft / w) + dir) * w, atEnd ? 1.2 : 0.9, "power3.inOut"); });
+    root.appendChild(b); return b;
+  }
+  function tileW() { var t = track.querySelector(".bw-tile"); return t ? t.getBoundingClientRect().width / scaleX() : 300; }
+  function scaleX() { var r = root.getBoundingClientRect(); return root.offsetWidth ? r.width / root.offsetWidth : 1; }
+  function snapNearest() { var w = tileW(); glideTo(Math.round(track.scrollLeft / w) * w, 0.7, "power3.out"); }
+
+  /* ---------- motion: smooth glide, momentum throw, idle settle, speed-based drift + lean ---------- */
+  function G() { return window.gsap; }
+  var glide = null, samples = [], idleT = 0, gliding = false;
+  function maxScroll() { return track.scrollWidth - track.clientWidth; }
+  function glideTo(x, dur, ease) {
+    x = Math.max(0, Math.min(maxScroll(), x));
+    if (!G() || reduce || !OPTIONS.smooth) { track.scrollTo({ left: x, behavior: reduce ? "auto" : "smooth" }); return; }
+    killGlide(); gliding = true;
+    glide = G().to(track, { scrollLeft: x, duration: dur, ease: ease, overwrite: true, onComplete: function () { gliding = false; } });
+  }
+  function killGlide() { if (glide) { glide.kill(); glide = null; } gliding = false; }
+  function sampleDrag() { var t = performance.now(); samples.push([t, track.scrollLeft]); while (samples.length && t - samples[0][0] > 100) samples.shift(); }
+  function throwRelease() {
+    var w = tileW(), v = 0;                                     // px per second over the last ~100ms of the drag
+    if (samples.length > 1) { var a = samples[0], b = samples[samples.length - 1]; v = (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; }
+    var target = Math.round((track.scrollLeft + v * 0.32) / w) * w; // project the throw, land on a tile
+    var dist = Math.abs(target - track.scrollLeft);
+    glideTo(target, Math.min(1.3, 0.45 + dist / 2200), "expo.out");
+  }
+  // trackpad / wheel: keep the Mac's own momentum, then settle on the nearest tile once it stops
+  function onScrollIdle() {
+    clearTimeout(idleT);
+    if (gliding || root.classList.contains("is-dragging") || !OPTIONS.smooth || !fine) return;
+    idleT = setTimeout(function () { if (!gliding) snapNearest(); }, 140);
+  }
+  // per frame: images drift opposite to their distance from centre; tiles lean with speed, then ease back
+  function startMotion() {
+    var gs = G(); if (!gs || reduce || (!OPTIONS.parallax && !OPTIONS.skew && !OPTIONS.bend)) return;
+    var tiles = [].slice.call(track.querySelectorAll(".bw-tile")), bt = 0, bentLast = false;
+    var last = track.scrollLeft, sv = 0, imgs = [].slice.call(track.querySelectorAll(".bw-media > img, .bw-media > video"));
+    imgs.forEach(function (im) { im.style.setProperty("--s", 1 + OPTIONS.parallax * 2.2); });
+    var sk = 0;
+    gs.ticker.add(function () {
+      if (root.getAttribute("data-layout") !== "rail") return;
+      var x = track.scrollLeft, v = x - last; last = x;
+      sv += (v - sv) * 0.2; glVel = sv;
+      if (OPTIONS.skew) {
+        var target = Math.max(-OPTIONS.skew, Math.min(OPTIONS.skew, -sv * 0.12));
+        sk += (target - sk) * 0.12;                                 // eases toward the target, and back to 0 when the strip stops
+        if (Math.abs(sk) < 0.005) sk = 0;
+        track.style.setProperty("--sk", sk.toFixed(3) + "deg");
+      }
+      if (OPTIONS.bend) {
+        var tgt = OPTIONS.bend * Math.min(1, Math.abs(sv) / 38);   // turns with speed, flattens when it stops
+        bt += (tgt - bt) * 0.12; if (bt < 0.01) bt = 0;
+        if (bt || bentLast) {
+          var cw0 = track.clientWidth, mid0 = x + cw0 / 2;
+          tiles.forEach(function (t) {
+            var c = t.offsetLeft + t.offsetWidth / 2;
+            var off = c < x - t.offsetWidth || c > x + cw0 + t.offsetWidth;        // off screen: keep flat
+            var d = Math.max(-1.4, Math.min(1.4, (c - mid0) / (cw0 / 2)));
+            var deg = bt && !off ? (d * bt).toFixed(2) + "deg" : "";
+            if (GL && OPTIONS.glMotion !== "curve" && !(OPTIONS.glMotion === "ribbon-in-curve-drag" && GL.introDone)) deg = "";                         // WebGL bends the cards itself; the bat only turns with "curve"
+            var m = t.querySelector(".bw-media"); deg ? m.style.setProperty("--by", deg) : m.style.removeProperty("--by");
+            floats.forEach(function (f) { if (f.tile === t) { deg ? f.el.style.setProperty("--by", deg) : f.el.style.removeProperty("--by"); } });
+          });
+        }
+        bentLast = !!bt;
+      }
+      if (OPTIONS.parallax) {
+        var cw = track.clientWidth, mid = x + cw / 2;
+        imgs.forEach(function (im) {
+          var t = im.parentNode.parentNode, c = t.offsetLeft + t.offsetWidth / 2;
+          im.style.setProperty("--px", (-(c - mid) / cw * OPTIONS.parallax * t.offsetWidth).toFixed(1) + "px");
+        });
+      }
+    });
+  }
+
+
+  /* ---------- WebGL planes (OPTIONS.webgl) ----------
+     One canvas under the strip draws every card as a bendable plane (picture + its 1.25px frame), synced to the
+     DOM tiles every frame. The DOM tiles stay on top, see-through, for clicks, labels, play button, cursor and the bat.
+     At rest it's pixel-for-pixel the normal strip; motion only bends it. OPTIONS.glMotion picks how:
+       "curve"  cards turn on a shallow drum while the strip moves (the horizontal row)
+       "ribbon" top + bottom edges curl back and the strip shears with speed, like film pulled through (the vertical)
+       "flex"   each card bows on its own spring, lagging a beat and drifting a few px off its frame (loose, collage)
+     Horizontal drag/throw and vertical page scroll both feed it. Images must be readable by WebGL
+     (same origin, data: URIs, or CORS: jsDelivr sends it). */
+  var glVel = 0, GL = null, touched = false;
+  var GL_ZOOM = 0.035;                          // hover zoom on the WebGL page, same as the DOM page's 1.035
+  var GL_RIPPLE = { on: true, step: 4 };        // ripple: frames of delay per card-width away from the pointer (0 = all at once)
+  var GLM = {                                   // strengths, per motion (all scale with speed 0..1)
+    curve:  { turn: 1.7 },                      // drum curvature at full speed (higher = tighter drum)
+    ribbon: { curl: 0.5, shear: 0.14, vy: 1.4 },// edge curl (x card height) / sideways shear (x card width) / vertical scroll weight
+    flex:   { bow: 0.32, drift: 30, vy: 1 }     // bow depth (x card width) / px a card trails its frame / vertical weight
+  };
+  GLM["ribbon-in-curve-drag"] = { curl: GLM.ribbon.curl, shear: GLM.ribbon.shear, vy: GLM.ribbon.vy, turn: GLM.curve.turn };   // load-in uses ribbon's, drag uses curve's
+  var GLVS = [
+    "attribute vec2 a;",                                        // grid vertex, 0..1
+    "uniform vec4 rect; uniform vec2 res; uniform float mode, sx, sy, persp, turn, depth, curl, shear, bow, drift, lag, ph;",
+    "varying vec2 v; varying float shade;",
+    "void main(){",
+    "  v=a; vec2 p=rect.xy+a*rect.zw; float z=0.;",
+    "  vec2 c=res*.5;",
+    "  if(mode<.5){",                                           // curve: a drum across the whole strip
+    "    float s=abs(sx)+abs(sy)*.5; if(s>.0005){ float R=res.x/(turn*s); float th=(p.x-c.x)/R; p.x=c.x+R*sin(th); z=-R*(1.-cos(th)); }",
+    "  } else if(mode<1.5){",                                   // ribbon: edges curl back, shear with motion
+    "    float e=(a.y*2.-1.); float s=max(abs(sx),abs(sy));",
+    "    z=-rect.w*curl*s*e*e; p.x+=rect.z*shear*sx*e*e*sign(e+1e-4)*-1.; p.y+=rect.w*shear*sy*(a.x*2.-1.)*(a.x*2.-1.)*.5;",
+    "  } else {",                                               // flex: own spring, bow + trail
+    "    float e=(a.x*2.-1.); float f=(a.y*2.-1.);",
+    "    z=-rect.z*bow*(abs(lag)*e*e+abs(sy)*f*f*.6); p.x-=drift*lag*(1.-.35*f*f); p.y-=drift*sy*.6*(1.-e*e*.35);",
+    "  }",
+    "  float k=persp/(persp-z); p=c+(p-c)*k;",
+    "  shade=clamp(-z/persp*6.,0.,.18);",                         // receding parts dim a touch (light falloff, not a shadow)
+    "  gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0.,1.);",
+    "}"].join("\n");
+  var GLFS = [
+    "precision mediump float;",
+    "uniform sampler2D t; uniform vec2 cs, co, px; uniform float bw, rightEdge, alpha, zm;",
+    "varying vec2 v; varying float shade;",
+    "void main(){",
+    "  vec4 col=texture2D(t,((v-.5)/zm+.5)*cs+co);",               // hover zoom: the picture grows inside a fixed frame
+    "  vec2 d=v*px; vec2 e=(1.-v)*px;",                         // distance to each edge in px
+    "  float edge=min(min(d.x,d.y),min(e.y, rightEdge>.5?e.x:1e4));",
+    "  col.rgb=mix(vec3(0.),col.rgb*(1.-shade),smoothstep(bw-.6,bw+.4,edge));",   // the 1.25px frame, bending with the card
+    "  gl_FragColor=vec4(col.rgb*alpha,alpha);",
+    "}"].join("\n");
+  function initGL() {
+    if (!OPTIONS.webgl || reduce) return;
+    var c = document.createElement("canvas"); c.className = "bw-glc";
+    var gl = c.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: true }); if (!gl) return;   // no WebGL: plain strip
+    function sh(type, code) { var o = gl.createShader(type); gl.shaderSource(o, code); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn("[bw-work] GL", gl.getShaderInfoLog(o)); return o; }
+    var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, GLVS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, GLFS)); gl.linkProgram(pr); gl.useProgram(pr);
+    var N = 28, verts = [];                                         // 28 x 28 grid per card: smooth bends
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      var x0 = x / N, x1 = (x + 1) / N, y0 = y / N, y1 = (y + 1) / N;
+      verts.push(x0, y0, x1, y0, x0, y1, x0, y1, x1, y0, x1, y1);
+    }
+    var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    var U = {}; ["rect", "res", "mode", "sx", "sy", "persp", "turn", "depth", "curl", "shear", "bow", "drift", "lag", "ph", "t", "cs", "co", "px", "bw", "rightEdge", "alpha", "zm"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    root.insertBefore(c, root.firstChild);
+    GL = { c: c, gl: gl, U: U, n: verts.length / 2, cards: [], ptr: null, dirty: true };
+    root.addEventListener("pointermove", function (e) { GL.ptr = e.clientX; });
+    root.addEventListener("pointerdown", function (e) { GL.ptr = e.clientX; });
+    [].slice.call(track.querySelectorAll(".bw-tile")).forEach(function (t, i) { addCard(t, i); });
+    if (!GL.cards.length) { c.remove(); GL = null; return; }
+    root.classList.add("bw-gl");
+    (function frame() { requestAnimationFrame(frame); drawGL(); })();
+  }
+  function scrollPos() { var w = document.querySelector(".content-scroll-wrapper"); return w ? w.scrollTop : window.scrollY; }   // Readymag scrolls a wrapper
+  function addCard(t, i) {
+    var gl = GL.gl, media = t.querySelector(".bw-media"), src = media && media.querySelector(".bw-media > img, .bw-media > video"); if (!src) return;
+    var tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (w) { gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); });
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    var card = { t: t, media: media, el: src, tex: tex, ok: false, iw: 1, ih: 1, sx: 0, sy: 0, hz: 0, hovT: 0, k: 0.08 + ((i * 37) % 9) / 100 };   // each card its own stiffness (0.08-0.16)
+    t.addEventListener("mouseenter", function () { card.hovT = 1; }); t.addEventListener("mouseleave", function () { card.hovT = 0; });
+    t.addEventListener("focus", function () { card.hovT = 1; }); t.addEventListener("blur", function () { card.hovT = 0; });
+    var still = new Image(); still.crossOrigin = "anonymous";
+    still.onload = function () { upload(card, still); };
+    still.onerror = function () { console.warn("[bw-work] WebGL can't read " + still.src + " (same origin, data: or CORS needed)"); };
+    still.src = src.tagName === "VIDEO" ? src.getAttribute("poster") : src.getAttribute("src");
+    GL.cards.push(card);
+  }
+  function upload(card, el) {
+    var gl = GL.gl;
+    try { gl.bindTexture(gl.TEXTURE_2D, card.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); }
+    catch (e) { console.warn("[bw-work] WebGL blocked from reading an image (opened from disk? use the -webgl test page)"); return; }
+    card.iw = el.videoWidth || el.naturalWidth; card.ih = el.videoHeight || el.naturalHeight; card.ok = true; card.media.classList.add("bw-gl-on"); GL.dirty = true;
+  }
+  function drawGL() {
+    var G0 = GL, gl = G0.gl, c = G0.c, U = G0.U, dpr = Math.min(2, window.devicePixelRatio || 1);
+    var combo = OPTIONS.glMotion === "ribbon-in-curve-drag";
+    var mode = OPTIONS.glMotion === "ribbon" ? 1 : OPTIONS.glMotion === "flex" ? 2 : 0, M = GLM[OPTIONS.glMotion] || GLM.curve;
+    var y = scrollPos();
+    var rr = root.getBoundingClientRect(), bleed = Math.round(rr.height * 0.2);
+    // every card bends from its OWN movement on screen (drag, throw, page scroll and the load-in all count),
+    // through its own spring, and, when GL_RIPPLE is on, a few frames later the further it is from the pointer
+    G0.cards.forEach(function (cd) {
+      var r = cd.media.getBoundingClientRect();
+      var vx = cd.px == null ? 0 : r.left - cd.px, vy = cd.py == null ? 0 : r.top - cd.py; cd.px = r.left; cd.py = r.top;
+      var nx = Math.max(-1, Math.min(1, -vx / 40)), ny = Math.max(-1, Math.min(1, -vy / 30)) * (M.vy || 0);
+      cd.buf = cd.buf || []; cd.buf.push([nx, ny]); if (cd.buf.length > 40) cd.buf.shift();
+      var dly = 0;
+      if (GL_RIPPLE.on && G0.ptr != null) dly = Math.min(cd.buf.length - 1, Math.round(Math.abs(r.left + r.width / 2 - G0.ptr) / r.width * GL_RIPPLE.step));
+      var tv = cd.buf[cd.buf.length - 1 - dly];
+      cd.sx += (tv[0] - cd.sx) * cd.k; cd.sy += (tv[1] - cd.sy) * cd.k;
+      cd.hz += (cd.hovT * GL_ZOOM - cd.hz) * 0.055; if (Math.abs(cd.hz - cd.hovT * GL_ZOOM) < 0.0002) cd.hz = cd.hovT * GL_ZOOM;   // eases like the CSS .9s
+      if (Math.abs(cd.sx) < 0.0005) cd.sx = 0; if (Math.abs(cd.sy) < 0.0005) cd.sy = 0;
+      if (combo) { if (cd.mode == null) cd.mode = 1; if (cd.mode === 1 && G0.introDone && Math.abs(cd.sx) < 0.003 && Math.abs(cd.sy) < 0.003) cd.mode = 0; }   // ribbon until it has landed and settled, then curve (switch only when flat: no pop)
+    });
+    var w = Math.round(rr.width * dpr), h = Math.round((rr.height + bleed * 2) * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.top = -bleed + "px"; c.style.height = rr.height + bleed * 2 + "px"; G0.dirty = true; }
+    var playing = false;
+    G0.cards.forEach(function (cd) { var v = cd.el; if (v.tagName === "VIDEO" && !v.paused && v.readyState >= 2) { upload(cd, v); playing = true; } });
+    var sl = track.scrollLeft + "," + y; if (sl !== G0.lastPos) { G0.lastPos = sl; G0.dirty = true; }
+    G0.dirty = false;                                              // draw every frame: 6 quads, cheap, and it follows load-in transforms
+    gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform2f(U.res, w, h); gl.uniform1f(U.mode, mode);
+    gl.uniform1f(U.persp, w * 1.4); gl.uniform1f(U.turn, M.turn || 0); gl.uniform1f(U.depth, M.depth || 0);
+    gl.uniform1f(U.curl, M.curl || 0); gl.uniform1f(U.shear, M.shear || 0); gl.uniform1f(U.bow, M.bow || 0); gl.uniform1f(U.drift, (M.drift || 0) * dpr);
+    var line = parseFloat(getComputedStyle(root).getPropertyValue("--k")) || 1, bwpx = Math.max(1, 1.25 * line) * dpr;
+    var tiles = G0.cards, last = tiles[tiles.length - 1];
+    tiles.slice().reverse().forEach(function (cd) {
+      if (!cd.ok) return;
+      var r = cd.media.getBoundingClientRect();
+      if (r.right < rr.left - r.width || r.left > rr.right + r.width) return;       // off screen
+      var op = parseFloat(getComputedStyle(cd.t).opacity); if (op < 0.01) return;
+      var X = (r.left - rr.left) * dpr, Y = (r.top - rr.top + bleed) * dpr, RW = r.width * dpr, RH = r.height * dpr;
+      var B = RW / RH, I = cd.iw / cd.ih, sx = 1, sy = 1; if (I > B) sx = B / I; else sy = I / B;   // object-fit: cover
+      gl.bindTexture(gl.TEXTURE_2D, cd.tex);
+      gl.uniform1f(U.zm, 1 + (reduce ? 0 : cd.hz));
+      gl.uniform4f(U.rect, X, Y, RW, RH); gl.uniform2f(U.cs, sx, sy); gl.uniform2f(U.co, (1 - sx) / 2, (1 - sy) / 2);
+      gl.uniform2f(U.px, RW, RH); gl.uniform1f(U.bw, bwpx); gl.uniform1f(U.alpha, op);
+      gl.uniform1f(U.sx, cd.sx); gl.uniform1f(U.sy, cd.sy); gl.uniform1f(U.lag, cd.sx);   // this card's own bend
+      gl.uniform1f(U.mode, combo ? cd.mode : mode);
+      var nextTile = cd.t.nextElementSibling;   // right edge only where a row ends (neighbours share one line)
+      gl.uniform1f(U.rightEdge, !nextTile || cd === last || nextTile.offsetTop !== cd.t.offsetTop ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, G0.n);
+    });
+  }
+  /* ---------- load-in: one tile at a time (rail on first view, grid each time it opens) ---------- */
+  /* Every load-in moves the cards only (no shadows) and settles flat. Tune them here. */
+  var DEAL = { travel: 0.4, tilt: 1.2, dur: 0.9, stagger: 0.07 };     // part-way out of slot 1, quick and quiet
+  var FOCUS_FROM = 0.88;
+  function persp(el) { return Math.round((el.offsetWidth || 300) * 3.2); }   // depth that reads the same at any size
+  var INTRO = {
+    deal: function (gs, tiles) {                      // tiles slide out of the first slot part-way, fading up, a hair of tilt
+      var x0 = tiles[0].offsetLeft, n = tiles.length;
+      tiles.forEach(function (t, i) { t.style.zIndex = String(n - i); t.style.position = "relative"; });
+      return gs.timeline().from(tiles, { x: function (i, t) { return (x0 - t.offsetLeft) * DEAL.travel; }, rotation: function (i) { return i ? (i % 2 ? -1 : 1) * DEAL.tilt : 0; },
+        opacity: 0, duration: DEAL.dur, ease: "expo.out", stagger: DEAL.stagger, clearProps: "transform,opacity,zIndex" });
+    },
+    focus: function (gs, tiles, stagger) {            // matches your headline: blur-to-sharp, growing in from smaller
+      return gs.timeline().fromTo(tiles, { opacity: 0, filter: "blur(16px)", scale: FOCUS_FROM }, { opacity: 1, filter: "blur(0px)", scale: 1, duration: 1.15, ease: "expo.out", stagger: stagger, clearProps: "filter,opacity,scale,transform" });
+    }
+  };
+  function introTiles(tiles, isGrid) {
+    var gs = G(), kind = isGrid ? (OPTIONS.gridIntro || OPTIONS.intro) : OPTIONS.intro;
+    if (isGrid && kind === "deal") kind = "focus";          // dealing is a rail idea
+    if (!gs || reduce || !INTRO[kind] || !tiles.length) return null;
+    var stagger = isGrid ? { each: 0.09, grid: "auto", from: "start" } : 0.14;
+    return INTRO[kind](gs, tiles, stagger);
+  }
+  // the bat floats outside its tile, so it gets the same move as that tile, at the same moment
+  function introFloat(gs, tl, f, i, inView, kind, isGrid) {
+    kind = kind || OPTIONS.intro; var el = f.el, t = f.tile;
+    if (kind === "deal") {
+      var ox = t.offsetLeft - (track ? track.scrollLeft : 0) + t.offsetWidth / 2 - (parseFloat(el.style.left) || 0);
+      var oy = t.offsetTop + t.offsetHeight / 2 - (parseFloat(el.style.top) || 0);
+      gs.set(el, { transformOrigin: ox + "px " + oy + "px" });   // turn about the tile's centre, as the tile does
+      tl.from(el, { x: (inView[0].offsetLeft - t.offsetLeft) * DEAL.travel, rotation: i ? (i % 2 ? -1 : 1) * DEAL.tilt : 0, opacity: 0,
+        duration: DEAL.dur, ease: "power4.out", clearProps: "transform,transformOrigin,opacity" }, i * DEAL.stagger);
+    } else if (kind === "focus") {
+      tl.fromTo(el, { opacity: 0, filter: "blur(16px)", scale: FOCUS_FROM }, { opacity: 1, filter: "blur(0px)", scale: 1, duration: 1.15, ease: "expo.out", clearProps: "filter,opacity,scale,transform" }, i * (isGrid ? 0.09 : 0.14));
+    }
+  }
+  function armIntro() {
+    var k0 = OPTIONS.layout === "grid" && OPTIONS.gridMode === "page" ? (OPTIONS.gridIntro || OPTIONS.intro) : OPTIONS.intro;
+    if (k0 === "none" || reduce || !INTRO[k0 === "deal" && OPTIONS.layout === "grid" ? "focus" : k0]) { setTimeout(introDone, 400); return; }
+    var fallback = setTimeout(introDone, 3500);           // no GSAP on the page: just start
+    whenGsap(function (gs) {
+      clearTimeout(fallback);
+      var tiles = [].slice.call(track.querySelectorAll(".bw-tile")), W = root.offsetWidth;
+      var inView = tiles.filter(function (t) { return t.offsetLeft - track.scrollLeft < W; });   // only what's on screen; the rest just appear
+      var isGrid = root.getAttribute("data-layout") === "grid";
+      var tl = introTiles(inView, isGrid); if (!tl) { introDone(); return; }
+      var fk = isGrid ? (OPTIONS.gridIntro === "deal" ? "focus" : OPTIONS.gridIntro || OPTIONS.intro) : OPTIONS.intro;
+      floats.forEach(function (f) { var i = inView.indexOf(f.tile); if (i > -1) introFloat(gs, tl, f, i, inView, fk, isGrid); });
+      tl.eventCallback("onComplete", introDone);              // the video starts on its poster, then plays once it has landed
+      tl.pause(0);                                                   // hidden until the strip scrolls into view
+      var io = new IntersectionObserver(function (ents) {
+        if (ents.some(function (e) { return e.isIntersecting; })) { io.disconnect(); tl.play(0); root.classList.add("bw-feat-in"); }
+      }, { threshold: 0.25 });
+      io.observe(root);
+    });
+  }
+  function introDone() {
+    releaseVideos(); if (GL) GL.introDone = true;
+    root.classList.add("bw-feat-in");
+    if (!OPTIONS.dragHint || reduce || touched || root.getAttribute("data-layout") !== "rail" || maxScroll() < 4) return;
+    setTimeout(function () {                                         // a small push-and-return: shows the strip moves (and, with WebGL, how it bends)
+      if (touched || !G() || track.scrollLeft > 2) return;
+      killGlide(); gliding = true;
+      glide = G().to(track, { scrollLeft: Math.min(maxScroll(), tileW() * 0.045), duration: 0.7, ease: "sine.inOut", yoyo: true, repeat: 1, repeatDelay: 0.04,
+        onComplete: function () { gliding = false; glide = null; } });
+    }, 550);
+  }
+  function whenGsap(cb) {
+    var n = 0; (function wait() { if (window.gsap) return cb(window.gsap); if (++n < 40) setTimeout(wait, 75); })();   // up to 3s
+  }
+  function syncArrows() {
+    if (!prevBtn) return;
+    var max = track.scrollWidth - track.clientWidth - 2;
+    prevBtn.classList.toggle("on", track.scrollLeft > 2);
+    nextBtn.classList.toggle("on", max > 2);                           // the <-> stays: it is the drag cue (at the end, a click goes back to the start)
+    nextBtn.setAttribute("aria-label", track.scrollLeft >= max ? "back to the first project" : "more projects");
+  }
+  function layout() {
+    var W = root.offsetWidth, H = root.offsetHeight, n = PROJECTS.length;
+    var kk = inRM ? 1 : W / (OPTIONS.designW || 1026);       // design px → px here
+    var L = Math.round(OPTIONS.labelH * kk);
+    var mode = OPTIONS.gridMode === "overlay" ? "rail" : OPTIONS.layout;
+    n = track ? track.querySelectorAll(".bw-tile").length : n;
+    if (W < 640 && mode !== "grid") mode = "rail";          // phones: always swipe
+    root.setAttribute("data-layout", mode);
+    setPressed(ix && ix.classList.contains("open") ? "grid" : mode);
+    var c = cols(W), rows = mode === "grid" ? Math.ceil(n / c) : 1;
+    var S = OPTIONS.switcher && W >= 640 ? Math.round(OPTIONS.switchH * kk) : 0, TOP = Math.round((OPTIONS.overhang || 0) * kk);
+    var per = mode !== "rail" ? c : W < 640 ? 1.2 : OPTIONS.peek ? W / ((W - OPTIONS.peek * kk) / 3) : OPTIONS.visible;
+    var mediaH;
+    if (OPTIONS.keepRatio || autoH) {
+      mediaH = OPTIONS.tileH && W >= 640 ? OPTIONS.tileH * kk : W / per / OPTIONS.ratio;   // original tile height (or the original crop on phones)
+      H = Math.round(TOP + rows * (mediaH + L) + S); root.style.height = H + "px";
+      if (lastH !== H) { lastH = H; console.info("[bw-work] strip height " + H + "px at width " + W + "px: set the Code widget to this height (" + (S ? "incl. " + S + "px switch row" : "") + (TOP ? ", " + TOP + "px overhang" : "") + ")."); }
+    } else mediaH = (H - S - TOP) / rows - L;
+    var tw = (100 / per) + "%";
+    var t = OPTIONS.textScale || 1;
+    root.style.setProperty("--bw-top", TOP + "px");
+    root.style.setProperty("--bw-switch-h", S + "px");
+    root.style.setProperty("--bw-media-h", Math.max(60, mediaH) + "px");
+    root.style.setProperty("--bw-label-h", L + "px");
+    root.style.setProperty("--bw-tile-w", tw);
+    root.style.setProperty("--bw-ratio", OPTIONS.ratio);
+    // sizes are the site's design px: inside Readymag that is already true (k = 1); elsewhere scale from the page width
+    root.style.setProperty("--k", ((inRM ? 1 : W / (OPTIONS.designW || 1026)) * t).toFixed(4));
+    syncArrows(); placeFloats();
+  }
+  var lastH = 0;
+  function setPressed(m) { if (m === "grid" && OPTIONS.view) m = OPTIONS.view; root.querySelectorAll(".bw-switch button").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-l") === m); }); }
+
+  /* keep each floating overlay over its tile: free to overhang the top, clipped at the tile's right edge and the strip's sides */
+  function placeFloats() {
+    floats.forEach(function (f) {
+      var m = f.tile.querySelector(".bw-media"); if (!m) return;
+      // tiles are positioned relative to the widget root, so offsets already include the overhang margin
+      var x = f.tile.offsetLeft - (track ? track.scrollLeft : 0), y = f.tile.offsetTop;
+      var w = m.offsetWidth, h = m.offsetHeight, W = root.offsetWidth;
+      var st = f.el.style; st.left = x + "px"; st.top = y + "px"; st.width = w + "px"; st.height = h + "px";
+      var cl = Math.max(0, -x), cr = Math.max(0, x + w - W);
+      st.clipPath = "inset(-" + Math.ceil(h) + "px " + cr + "px 0 " + cl + "px)";
+      st.visibility = x > W || x + w < 0 ? "hidden" : "visible";
+    });
+  }
+
+  /* overlay: { frames: ["bat-1.png", "bat-2.png", "bat-3.png"], fps: 12,     ← shot route: your own frames, swapped by code (sharpest)
+                 src: "bat.gif", still: "bat-1.png",                            ← single animated file route
+                 webm: "bat.webm", mov: "bat.mov",                              ← video route (alpha)
+                 left: "30%", top: "0%", width: "55%", hover: true }           ← placement, play on hover */
+  function overlayHTML(o) {
+    if (!o) return "";
+    var pos = "left:" + (o.left || "20%") + ";top:" + (o.top || "0%") + ";width:" + (o.width || "60%");
+    if (o.frames) return '<span class="bw-ov bw-shot" aria-hidden="true" style="' + pos + '">' +
+      o.frames.map(function (f, i) { return '<img alt="" src="' + f + '"' + (i ? "" : ' class="on"') + ">"; }).join("") + "</span>";
+    var vsrc = isSafari ? (o.mov || o.webm) : (o.webm || o.mov);
+    var inner = vsrc
+      ? '<video muted playsinline loop preload="auto"' + (o.hover === false ? " autoplay" : "") + ' src="' + vsrc + '"></video>'
+      : '<img alt="" src="' + (o.hover === false || reduce ? o.src : (o.still || o.src)) + '">';
+    return '<span class="bw-ov" aria-hidden="true" style="' + pos + '">' + inner + "</span>";
+  }
+  function wireOverlay(a, o, scope) {
+    scope = scope || a;
+    if (o.frames) {
+      var fr = scope.querySelectorAll(".bw-shot img"), k = 0, tick = 0;
+      var step = function () { fr[k].classList.remove("on"); k = (k + 1) % fr.length; fr[k].classList.add("on"); };
+      var play = function () { if (!tick && !reduce) tick = setInterval(step, 1000 / (o.fps || 12)); };
+      var stop = function () { clearInterval(tick); tick = 0; fr[k].classList.remove("on"); k = 0; fr[0].classList.add("on"); };
+      if (o.hover === false) play(); else { a.addEventListener("pointerenter", play); a.addEventListener("pointerleave", stop); }
+      return;
+    }
+    if (o.hover === false || reduce) return;
+    var v = scope.querySelector(".bw-ov video"), im = scope.querySelector(".bw-ov img");
+    if (im && o.still) { var pre = new Image(); pre.src = o.src; }
+    a.addEventListener("pointerenter", function () {
+      if (v) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      if (im && o.still) im.src = o.src;                     // swap to the animated file (restarts from frame 1)
+    });
+    a.addEventListener("pointerleave", function () {
+      if (v) { v.pause(); v.currentTime = 0; }
+      if (im && o.still) im.src = o.still;
+    });
+  }
+
+  // a URL that fails to load shows which file is missing, and logs it, instead of a broken-image icon
+  function missing(box, url, title) {
+    if (!box || box.querySelector(".bw-miss")) return;
+    console.warn("[bw-work] couldn't load:", url);
+    box.classList.add("bw-missing");
+    var d = document.createElement("div"); d.className = "bw-miss";
+    var b = document.createElement("b"); b.textContent = title;
+    var t = document.createElement("span"); t.textContent = "image not found";
+    var c = document.createElement("code"); c.textContent = url || "(no URL set)";
+    d.appendChild(b); d.appendChild(t); d.appendChild(c); box.appendChild(d);
+  }
+
+  /* ---------- badge ---------- */
+  function badgeHTML(isCase, word) {
+    return '<span class="bw-badge" aria-hidden="true">' + (isCase ? "<span>" + (word || OPTIONS.caseLabel) + inl(ICON.right) + "</span>" : '<span class="bw-x">view</span>' + ICON.plus) + "</span>";
+  }
+
+  /* follow: the badge leaves its corner and trails the pointer (16px below-right, flips near edges), springs back on leave */
+  function wireFollow(el, box) {
+    var bd = el.querySelector(".bw-badge"); if (!bd || !box) return;
+    var tx = 0, ty = 0, cx = 0, cy = 0, raf = 0, on = false;
+    function loop() {
+      cx += (tx - cx) * .2; cy += (ty - cy) * .2;
+      bd.style.translate = cx.toFixed(1) + "px " + cy.toFixed(1) + "px";
+      if (on || Math.abs(cx) + Math.abs(cy) > .5) raf = requestAnimationFrame(loop); else { bd.style.translate = ""; raf = 0; }
+    }
+    function release() { if (!on) return; on = false; tx = ty = 0; el.classList.remove("bw-on"); if (!raf) raf = requestAnimationFrame(loop); }
+    el.addEventListener("pointermove", function (e) {
+      if (MODE !== "follow" || e.pointerType !== "mouse" || !fine || root.classList.contains("is-dragging")) return release();
+      var r = box.getBoundingClientRect(), s = box.offsetWidth ? r.width / box.offsetWidth : 1;   // undo Readymag's scale
+      var bw = box.offsetWidth, bh = box.offsetHeight, px = (e.clientX - r.left) / s, py = (e.clientY - r.top) / s;
+      if (px < 0 || py < 0 || px > bw || py > bh) return release();                             // e.g. over the label row
+      var w = bd.offsetWidth, h = bd.offsetHeight, x = px + 16, y = py + 16;
+      if (x + w > bw - 8) x = px - 16 - w;
+      if (y + h > bh - 8) y = py - 16 - h;
+      tx = Math.max(8, x) - bd.offsetLeft; ty = Math.max(8, y) - bd.offsetTop;
+      if (!on) { on = true; el.classList.add("bw-on"); }
+      if (!raf) raf = requestAnimationFrame(loop);
+    });
+    el.addEventListener("pointerleave", release);
+  }
+
+  /* Route B: give linked Readymag widgets (#lb-… or a caseLinks page, at least 120px) the same badge */
+  function decorateNative() {
+    document.querySelectorAll("a[href]").forEach(function (a) {
+      if (a.__bw || a.closest(".bw-work")) return;
+      var h = a.getAttribute("href"), kind = null;
+      if (h.indexOf("#lb-") > -1 && BY[h.split("#lb-")[1]]) kind = "lb";
+      else for (var i = 0; i < OPTIONS.caseLinks.length; i++) if (h.indexOf(OPTIONS.caseLinks[i]) > -1) kind = "case";
+      if (!kind) return;
+      var box = [a].concat([].slice.call(a.querySelectorAll("div"))).filter(function (n) { var r = n.getBoundingClientRect(); return r.width >= 120 && r.height >= 120; })[0];
+      if (!box) return;                                                                        // text links stay plain
+      a.__bw = 1; a.classList.add("bw-nat", kind === "case" ? "is-case" : "is-lb");
+      if (getComputedStyle(box).position === "static") box.style.position = "relative";
+      box.insertAdjacentHTML("beforeend", badgeHTML(kind === "case"));
+      wireFollow(a, box);
+      console.info("[bw-work] badge added to link:", h);
+    });
+  }
+  function watchNative() {
+    var t = 0;
+    new MutationObserver(function () { clearTimeout(t); t = setTimeout(decorateNative, 250); }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(decorateNative, 600); setTimeout(decorateNative, 1800);
+    setTimeout(function () {
+      if (!document.querySelector(".bw-nat")) console.warn("[bw-work] no linked widgets found yet. Link a picture/video widget (Website URL) to #lb-" + PROJECTS[0].slug + " or to " + OPTIONS.caseLinks[0] + ".");
+    }, 3000);
+  }
+
+  /* ---------- split mode: a separate bubble cursor for strip tiles + large native links to #lb-… or a case-study page ---------- */
+  function initCursor() {
+    var c = document.querySelector(".bw-cursor");
+    if (c) return;                                            // already running from another instance
+    c = document.createElement("div"); c.className = "bw-cursor"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
+    function size() { var k = pageScale(); c.style.setProperty("--bw-cur", Math.round(Math.max(72, Math.min(126, 72 * k))) + "px"); c.style.setProperty("--bw-cur-fs", Math.max(11, 10.5 * k).toFixed(1) + "px"); }
+    size(); window.addEventListener("resize", size);
+    var x = 0, y = 0, cx = 0, cy = 0, raf = 0;
+    function loop() { cx += (x - cx) * .22; cy += (y - cy) * .22; c.style.translate = cx + "px " + cy + "px"; raf = requestAnimationFrame(loop); }
+    function kindOf(e) {
+      var a = e.target.closest && e.target.closest("a[href]"); if (!a) return null;
+      if (a.classList.contains("bw-tile")) return e.target.closest(".bw-media") && !a.closest(".is-dragging") ? (a.classList.contains("is-case") ? "case:" + (a.getAttribute("data-cur") || OPTIONS.caseLabel) : "lb") : null;
+      var r = e.target.getBoundingClientRect(); if (r.width < 120 || r.height < 120) return null;   // skip text links
+      var h = a.getAttribute("href");
+      if (h.indexOf("#lb-") > -1 && BY[h.split("#lb-")[1]]) return "lb";
+      for (var i = 0; i < OPTIONS.caseLinks.length; i++) if (h.indexOf(OPTIONS.caseLinks[i]) > -1) return "case";
+      return null;
+    }
+    document.addEventListener("pointermove", function (e) {
+      x = e.clientX; y = e.clientY;
+      var kind = lb.classList.contains("open") ? null : kindOf(e);
+      if (kind) {
+        if (kind === "case") kind = "case:" + OPTIONS.caseLabel;
+        if (c.getAttribute("data-kind") !== kind) { c.setAttribute("data-kind", kind); c.innerHTML = kind.indexOf("case:") === 0 ? "<span>" + kind.slice(5) + "</span>" + ICON.right : "<span>view</span>" + ICON.plus; }
+        if (!c.classList.contains("on")) { cx = x; cy = y; c.classList.add("on"); document.documentElement.classList.add("bw-cur-on"); }
+        var tl = e.target.closest(".bw-tile"), tn = tl && tl.getAttribute("data-tone");
+        if (tn) {
+          var md = tl.querySelector(".bw-media").getBoundingClientRect(), g = tn.split(",").map(Number), n = Math.round(Math.sqrt(g.length));
+          var bx = x + 14 + c.offsetWidth / 2, by = y + 14 + c.offsetHeight / 2;   // sample under the balloon's centre, not the pointer tip
+          var col = Math.max(0, Math.min(n - 1, Math.floor((bx - md.left) / md.width * n))), row = Math.max(0, Math.min(n - 1, Math.floor((by - md.top) / md.height * n)));
+          var v = g[row * n + col], inv = c.classList.contains("inv");
+          if (!inv && v < OPTIONS.toneDark - 4) c.classList.add("inv"); else if (inv && v > OPTIONS.toneDark + 4) c.classList.remove("inv");
+        } else c.classList.remove("inv");
+        if (!raf) loop();
+      } else if (c.classList.contains("on")) { c.classList.remove("on"); document.documentElement.classList.remove("bw-cur-on"); cancelAnimationFrame(raf); raf = 0; }
+    }, { passive: true });
+  }
+
+  /* ---------- lightbox (one per page, on <body> so Readymag transforms can't trap it) ---------- */
+  var lb = document.querySelector(".bw-lb"), cur = null, idx = 0, lastFocus = null;
+  if (!lb) {
+    lb = document.createElement("div"); lb.className = "bw-lb";
+    lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true"); lb.setAttribute("aria-hidden", "true");
+    lb.innerHTML =
+      '<div class="bw-lb-top"><span class="bw-lb-title"></span><button type="button" class="bw-lb-close">close ×</button></div>' +
+      '<div class="bw-lb-stage"><button type="button" class="bw-lb-nav prev" aria-label="previous">' + ICON.left + '</button>' +
+      '<figure class="bw-lb-fig"></figure>' +
+      '<button type="button" class="bw-lb-nav next" aria-label="next">' + ICON.right + '</button></div>' +
+      '<div class="bw-lb-bot"><span class="bw-lb-count"></span><span class="bw-lb-cap"></span></div>';
+    document.body.appendChild(lb);
+  }
+  var $ = function (s) { return lb.querySelector(s); };
+  $(".bw-lb-close").onclick = close;
+  $(".bw-lb-nav.prev").onclick = function () { go(-1); };
+  $(".bw-lb-nav.next").onclick = function () { go(1); };
+  lb.addEventListener("click", function (e) { if (e.target === lb || e.target.classList.contains("bw-lb-stage") || e.target.classList.contains("bw-lb-fig")) close(); });
+  lb.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
+  var tx = null;
+  $(".bw-lb-stage").addEventListener("pointerdown", function (e) { tx = e.clientX; });
+  $(".bw-lb-stage").addEventListener("pointerup", function (e) { if (tx !== null && Math.abs(e.clientX - tx) > 50) go(e.clientX < tx ? 1 : -1); tx = null; });
+  // capture phase so Readymag's own arrow-key page navigation doesn't fire underneath
+  window.addEventListener("keydown", function (e) {
+    if (!lb.classList.contains("open")) return;
+    if (e.key === "Escape") close(); else if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+
+  function open(slug) {
+    var p = BY[slug]; if (!p || !p.images || !p.images.length) return;
+    cur = p; idx = 0; lastFocus = document.activeElement;
+    $(".bw-lb-title").innerHTML = p.title + (p.meta ? " <small>(" + p.meta + ")</small>" : "");
+    render(); lb.classList.add("open"); lb.setAttribute("aria-hidden", "false");
+    setTimeout(function () { $(".bw-lb-close").focus({ preventScroll: true }); }, 30);
+  }
+  function close() {
+    lb.classList.remove("open"); lb.setAttribute("aria-hidden", "true");
+    var v = lb.querySelector("video"); if (v) v.pause();
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  function go(d) { if (!cur || cur.images.length < 2) return; idx = (idx + d + cur.images.length) % cur.images.length; render(); }
+  function render() {
+    var it = norm(cur.images[idx]), fig = $(".bw-lb-fig"), many = cur.images.length > 1;
+    fig.innerHTML = isVid(it.src)
+      ? '<video src="' + it.src + '" autoplay muted loop playsinline controls></video>'
+      : '<img src="' + it.src + '" alt="' + (it.alt || cur.title) + '">';
+    var lm = fig.firstChild; lm.addEventListener("error", function () { missing(fig, it.src, cur.title); });
+    $(".bw-lb-count").textContent = many ? (idx + 1) + "/" + cur.images.length : "";
+    $(".bw-lb-cap").textContent = it.caption || cur.caption || "";
+    $(".bw-lb-nav.prev").hidden = $(".bw-lb-nav.next").hidden = !many;
+    if (many) { var nx = norm(cur.images[(idx + 1) % cur.images.length]); if (!isVid(nx.src)) (new Image()).src = nx.src; }
+  }
+
+  /* ---------- routing: any link on the page to "#lb-slug" opens that lightbox ---------- */
+  if (!window.__bwLbBound) {
+    window.__bwLbBound = true;
+    document.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest(".bw-play")) return;   // play / pause stays on the tile
+      var a = e.target.closest && e.target.closest('a[href*="#lb-"]');
+      var tile = e.target.closest && e.target.closest(".bw-tile");
+      if (tile && dragged) { e.preventDefault(); e.stopPropagation(); return; }
+      if (!a) return;
+      var slug = a.getAttribute("href").split("#lb-")[1];
+      if (BY[slug]) { e.preventDefault(); e.stopPropagation(); open(slug); }
+    }, true);
+    var fromHash = function () {
+      var m = location.hash.match(/^#lb-(.+)$/);
+      if (m && BY[m[1]]) { open(m[1]); history.replaceState(null, "", location.pathname + location.search); }
+    };
+    window.addEventListener("hashchange", fromHash); fromHash();
+  }
+  window.bwLightbox = { open: open, close: close };
+  window.bwSetLayout = function (m) {
+    if (OPTIONS.gridMode === "page") { if (m !== OPTIONS.layout) location.href = m === "grid" ? OPTIONS.gridPage : OPTIONS.scrollPage; return; }
+    if (OPTIONS.gridMode === "overlay") { if (m === "grid") openIndex(); else closeIndex(); return; }
+    OPTIONS.layout = m; track && (track.scrollLeft = 0); layout();
+  };
+
+  /* ---------- grid view as a full-screen index (built once from the strip's own tiles) ---------- */
+  function openIndex() {
+    if (!track) return;
+    if (!ix) {
+      ix = document.createElement("div"); ix.className = "bw-index"; ix.setAttribute("role", "dialog"); ix.setAttribute("aria-modal", "true"); ix.setAttribute("aria-label", "all projects");
+      ix.innerHTML = '<div class="bw-ix-top"><span>all projects <small>(' + PROJECTS.length + ')</small></span>' + logoHTML() + '<button type="button" class="bw-ix-close">close ×</button></div><div class="bw-ix-grid"></div>';
+      ix.style.setProperty("--bw-ratio", OPTIONS.ratio);
+      var g = ix.querySelector(".bw-ix-grid");
+      track.querySelectorAll(".bw-tile").forEach(function (t) {
+        var c = t.cloneNode(true); c.classList.remove("bw-on");
+        var bd = c.querySelector(".bw-badge"); if (bd) bd.style.translate = "";
+        c.querySelectorAll("video").forEach(function (v) { v.muted = true; v._bw = 0; });
+        c.querySelectorAll(".bw-media > img, .bw-media > video").forEach(function (m) { m.style.removeProperty("--px"); m.style.removeProperty("--s"); });
+        c.addEventListener("click", function () { if (c.classList.contains("is-case")) closeIndex(); });
+        g.appendChild(c);
+      });
+      ix.querySelector(".bw-ix-close").onclick = closeIndex;
+      document.body.appendChild(ix);
+      wireVideo(ix, true);
+      window.addEventListener("resize", function () { ix.style.setProperty("--k", pageScale().toFixed(4)); });
+    }
+    ix.style.setProperty("--k", pageScale().toFixed(4));
+    ix.classList.add("open"); setPressed("grid");
+    introTiles([].slice.call(ix.querySelectorAll(".bw-tile")), true);
+    setTimeout(function () { ix.querySelector(".bw-ix-close").focus({ preventScroll: true }); }, 30);
+  }
+  // grid header logo: the same face as your logo on the page (found by its text), else OPTIONS.logo.font if loaded, else the image
+  function logoHTML() {
+    var L = OPTIONS.logo || {}, txt = L.text || "batty.studio", fam = "";
+    var all = document.querySelectorAll("body *:not(script):not(style)");
+    for (var i = 0; i < all.length && !fam; i++) {
+      var e = all[i];
+      if (e.children.length === 0 && e.textContent.trim() === txt && !e.closest(".bw-work, .bw-index, .bw-lb")) fam = getComputedStyle(e).fontFamily;
+    }
+    if (!fam && L.font && document.fonts) {
+      var names = L.font.split(",").map(function (n) { return n.trim().replace(/["']/g, ""); });
+      document.fonts.forEach(function (f) { if (!fam && f.status === "loaded" && names.indexOf(f.family.replace(/["']/g, "")) > -1) fam = L.font; });
+    }
+    if (fam) return '<span class="bw-ix-logo" style="--bw-logo-font:' + fam.replace(/"/g, "&quot;") + '">' + txt + "</span>";
+    return L.img ? '<img class="bw-ix-logo" alt="' + txt + '" src="' + L.img + '">' : '<span class="bw-ix-logo">' + txt + "</span>";
+  }
+  function closeIndex() { if (ix) ix.classList.remove("open"); setPressed("rail"); }
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && ix && ix.classList.contains("open") && !lb.classList.contains("open")) { closeIndex(); e.stopPropagation(); }
+  }, true);
+})();
+</script>
