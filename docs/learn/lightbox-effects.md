@@ -60,6 +60,15 @@ hint of perspective. Past 90° (`cos < 0`) the back face shows, which samples th
   times a second: the glitch.
 - `blinds`: 12 horizontal slats. Each turns over around its middle (same `cos` squeeze as cascade, but vertical), with a
   delay from the clicked row. Pixels outside the squeezed slat are discarded, so you see through the gaps.
+- `bloom`: a cheap blur: 24 samples on two rings around each pixel, ring size rising and falling with `sin(progress·π)`.
+  The bright parts of the blur (`max(blur - .35, 0)`) are added back on top (that's what makes light "bloom"), and a
+  screen blend with the page lavender washes it out near the click. As the rings shrink to nothing the image is sharp.
+- `dither`: a Bayer matrix (`b8`, an 8×8 grid of thresholds built from a tiny 2×2 one) gives every 2px cell a fixed
+  number. Cells switch to the image when the front passes their number, which is an ordered pattern, not random like
+  `dissolve`. The colour is also posterised through the same matrix (`floor(c·L + t)/L`), starting with 1 level per
+  channel and rising to 24, so the image arrives as a coarse print and gains tones until it's the real thing.
+- `hatch`: `fract((x + y) / 9px)` gives diagonal stripes 9px apart. A stripe shows the image where that value is below
+  the front, so the lines start as hairlines and thicken until they touch; subtracting time makes them drift.
 
 ## 6. Handing over
 

@@ -432,7 +432,7 @@
     textScale: 1,          // multiply all strip text sizes (e.g. 0.9 = 10% smaller)
     // motion (needs GSAP on the page; without it everything still works, just without these)
     intro: "deal",         // strip load-in, one tile at a time: "deal" | "focus" | "none"
-    lbFx: "cascade",       // lightbox entrance from a tile (WebGL): cascade | pixel | dissolve | fluid | mosaic | pushdown | scan | blinds | "" (plain fade). ?fx=name in the address overrides it
+    lbFx: "cascade",       // lightbox entrance from a tile (WebGL): cascade | pixel | dissolve | fluid | mosaic | pushdown | scan | blinds | bloom | dither | hatch | "" (plain fade). ?fx=name in the address overrides it
     webgl: false,          // WebGL planes: cards bend while the strip or page moves (flat and identical at rest)
     glMotion: "ribbon-in-curve-drag",   // how they bend: "ribbon-in-curve-drag" (ribbon on load-in, then curve when dragged) | "curve" (drum) | "ribbon" (film edges curl) | "flex" (each card on its own spring)
     dragCue: true,         // (unused now: the <-> sits on the right of the strip, where the arrow was)
@@ -1303,7 +1303,7 @@
      randomness. Then the real <img> takes over and the canvas fades away. Any failure (no WebGL, image not readable) = the
      normal fade-in, untouched. */
   var FX = null;
-  var FX_MODES = ["cascade", "pixel", "dissolve", "fluid", "mosaic", "pushdown", "scan", "blinds"];
+  var FX_MODES = ["cascade", "pixel", "dissolve", "fluid", "mosaic", "pushdown", "scan", "blinds", "bloom", "dither", "hatch"];
   function fxMode(p) {                                  // which effect: ?fx=name in the address (for trying them) > the project's fx > OPTIONS.lbFx
     var q = (location.search.match(/[?&]fx=([a-z]+)/) || [])[1];
     return [q, p && p.fx, OPTIONS.lbFx].filter(function (m) { return FX_MODES.indexOf(m) > -1; })[0] || "cascade";
@@ -1336,6 +1336,7 @@
       "float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1.,0.)),f.x), mix(h(i+vec2(0.,1.)),h(i+1.),f.x), f.y); }" +
       "float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*n(p); p*=2.03; a*=.5; } return s; }" +
       "vec4 A(vec2 u){ return texture2D(uA, uCrop.xy+clamp(u,0.,1.)*uCrop.zw); } vec4 B(vec2 u){ return texture2D(uB, clamp(u,0.,1.)); }" +
+      "float b2(vec2 a){ a=floor(a); return fract(a.x/2.+a.y*a.y*.75); } float b4(vec2 a){ return b2(.5*a)*.25+b2(a); } float b8(vec2 a){ return b4(.5*a)*.25+b2(a); }" +   // Bayer matrix: ordered-dither thresholds
       "void main(){ " + ROUND +
       " vec2 u=vU; float asp=uR.z/uR.w; vec2 q=vec2(u.x*asp,u.y); float dist=length(q-vec2(uK.x*asp,uK.y))/max(asp,1.); vec4 col;" +
       " if(uMode<.5){ float r=h(floor(vP/3.)); float front=clamp(uP*1.7-dist*.7,0.,1.); col=mix(A(u),B(u),step(r,front)); }" +
@@ -1349,9 +1350,20 @@
       " else if(uMode<4.5){ float row=floor((vP.y-uR.y)/4.); float even=mod(row,2.); float f=uP*1.15; float at=even<.5 ? u.y : 1.-u.y;" +
       "   float near=exp(-abs(at-f)*28.); vec2 uu=vec2(u.x+(h(vec2(row,floor(uT*30.)))-.5)*.05*near, u.y); col = at<f ? B(uu) : A(uu); }" +
       // blinds: horizontal slats turn over one after another, rippling out from the clicked row
-      " else { float n=12.; float sl=floor(u.y*n); float v=fract(u.y*n); float dl=abs((sl+.5)/n-uK.y)*.55; float pr=clamp((uP*1.5-dl)/.55,0.,1.); pr=pr*pr*(3.-2.*pr);" +
+      " else if(uMode<5.5){ float n=12.; float sl=floor(u.y*n); float v=fract(u.y*n); float dl=abs((sl+.5)/n-uK.y)*.55; float pr=clamp((uP*1.5-dl)/.55,0.,1.); pr=pr*pr*(3.-2.*pr);" +
       "   float c=cos(pr*3.14159); float hv=abs(c)*.5; if(abs(v-.5)>hv) discard; float vv=.5+(v-.5)/max(abs(c),.001)*sign(c+1e-4);" +
       "   vec2 uu=vec2(u.x,(sl+clamp(vv,0.,1.))/n); col = c>0. ? A(uu) : B(vec2(u.x,(sl+1.-clamp(vv,0.,1.))/n)); col.rgb*=1.-.35*sin(pr*3.14159); }" +
+      // bloom: the thumb's soft glow swells out from the click, washes everything in light, and the image comes back out of it sharp
+      " else if(uMode<6.5){ float m=smoothstep(.1,.6,uP*1.25-dist*.45); float g=sin(clamp(uP,0.,1.)*3.14159); float r=.035*g; vec3 s=vec3(0.);" +
+      "   for(int i=0;i<12;i++){ float a=float(i)*.5236; vec2 o=vec2(cos(a),sin(a)*asp)*r; s+=mix(A(u+o).rgb,B(u+o).rgb,m)+mix(A(u+o*.5).rgb,B(u+o*.5).rgb,m); } s/=24.;" +
+      "   vec3 c0=mix(A(u).rgb,B(u).rgb,m); vec3 bl=max(s-.35,0.)*1.9; vec3 c1=mix(c0,s,g*.8)+bl*g; c1=1.-(1.-c1)*(1.-vec3(.87,.84,.91)*g*.42*smoothstep(1.2,0.,dist)); col=vec4(c1,1.); }" +
+      // dither: the image arrives as an ordered (Bayer) dither, few tones at first, more and more until it's the real image (like its own grain)
+      " else if(uMode<7.5){ vec2 c=floor((vP-uR.xy)/2.); float t=b8(c); float f=clamp(uP*1.55-dist*.5,0.,1.); vec3 a=A(u).rgb, b=B(u).rgb;" +
+      "   vec3 src=step(t,f)>.5 ? b : a; float L=mix(1.,24.,smoothstep(.35,1.,uP)); vec3 q=floor(src*L+t)/L; float k=smoothstep(.75,1.,uP);" +
+      "   col=vec4(mix(q,src,k),1.); }" +
+      // hatch: diagonal lines like the donate button, starting as hairlines and widening until they fill, drifting along as they go
+      " else { float per=9.; float d=fract(((vP.x-uR.x)+(vP.y-uR.y))/per - uT*.6); float w=clamp(uP*1.45-dist*.45,0.,1.); w=w*w*(3.-2.*w);" +
+      "   float on=step(d,w*1.02); col=mix(A(u),B(u),on); col.rgb*=1.-.18*(1.-on)*step(.02,w); }" +
       " gl_FragColor=col*uOp; }";
     function sh(t, src) { var o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
     function prog(v, f, un, at) {
@@ -1417,7 +1429,7 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, X.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
         for (var a = 0; a < 8; a++) gl.disableVertexAttribArray(a);
         gl.enableVertexAttribArray(P.A.aC); gl.vertexAttribPointer(P.A.aC, 2, gl.FLOAT, false, 8, 0);
-        gl.uniform1f(P.U.uMode, { dissolve: 0, fluid: 1, mosaic: 2, pushdown: 3, scan: 4, blinds: 5 }[mode]); gl.uniform2f(P.U.uK, cx, cy); n = 6; END = mode === "blinds" ? 1.35 : 1.25;
+        gl.uniform1f(P.U.uMode, { dissolve: 0, fluid: 1, mosaic: 2, pushdown: 3, scan: 4, blinds: 5, bloom: 6, dither: 7, hatch: 8 }[mode]); gl.uniform2f(P.U.uK, cx, cy); n = 6; END = mode === "blinds" ? 1.35 : mode === "bloom" || mode === "dither" ? 1.4 : 1.25;
       }
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.opacity = 1; c.style.transition = ""; document.body.appendChild(c);
       gl.viewport(0, 0, c.width, c.height);

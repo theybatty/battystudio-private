@@ -13,7 +13,7 @@ Every tile on the strip is one entry in the `PROJECTS` list near the top of `bui
   featured: true,                   // the black "featured" bubble (one project)
   dark: true,                       // very dark thumb: bubble and badge switch to lavender on it
   pixel: true,                      // pixel art / dither: scale with hard pixels, never blurred
-  fx: "mosaic",                     // lightbox entrance: cascade | pixel | dissolve | fluid | mosaic | pushdown | scan | blinds | none (plain fade)
+  fx: "mosaic",                     // lightbox entrance: cascade | pixel | dissolve | fluid | mosaic | pushdown | scan | blinds | bloom | dither | hatch | none (plain fade)
   thumb: ASSET + "aspca/thumb.jpg",
   images: [ ASSET + "aspca/01.jpg" ] }   // lightbox: one or more images, or a video (.mp4); the first one is what the entrance lands on
 ```
