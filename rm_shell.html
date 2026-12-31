@@ -5,15 +5,14 @@
 <!-- Inter Tight as a variable font, so the in-between weights from your Readymag text styles (275, 315, 350, 438) exist -->
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@100..900&display=swap" rel="stylesheet">
 <style>
-/* Roanoke Script (P22) for the logo and "human designer". The file sits in local-fonts/, which git ignores:
-   its licence doesn't allow publishing the file. Safari loads it from disk; Chrome needs a local server.
-   For the hosted page, load it from your Adobe Fonts web project instead (ADOBE_KIT below). */
-@font-face{font-family:"Roanoke Script";src:local("Roanoke Script"),local("RoanokeScript"),url("local-fonts/RoanokeScript.ttf") format("truetype");font-display:block}
+
 /* Laid out like the Readymag page: every position and size is the design px from battystudio.xyz (1026 wide),
    scaled to the window the same way Readymag scales the page. --u = one design px. */
 :root{--page:#ddd5e9;--ink:#000;--u:calc(100vw / 1026);color-scheme:light}
 html,body{margin:0;background:var(--page);color:var(--ink);overflow-x:clip}
-body{font-family:"Inter Tight",Helvetica,Arial,sans-serif;font-weight:400;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden}
+body{font-family:"Inter Tight",Helvetica,Arial,sans-serif;font-weight:400;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+/* never put overflow:hidden/auto on body: with html clipped it turns body into a second scroll box, and Firefox and Safari
+   then hand the first flick to body (which can't scroll), so the page needed two flicks. html's overflow-x:clip is enough. */
 a{color:inherit;text-decoration:none}
 .pg{position:relative;height:calc(var(--u) * var(--ph, 796))}
 .w{position:absolute;margin:0;left:calc(var(--u) * var(--x));top:calc(var(--u) * var(--y));width:calc(var(--u) * var(--w))}
@@ -30,7 +29,11 @@ a{color:inherit;text-decoration:none}
 .contact{font-size:calc(var(--u) * 21);line-height:calc(var(--u) * 27);letter-spacing:calc(var(--u) * -.3);font-weight:400;text-align:right;opacity:0;will-change:transform,opacity}   /* "Medium" */
 .contact a{text-decoration:underline;text-underline-offset:calc(var(--u) * 5);text-decoration-thickness:max(1px,var(--u))}
 .logo{display:flex;justify-content:center;align-items:center;height:calc(var(--u) * 52)}
-.logo img.sig{width:calc(var(--u) * 158);height:auto}
+/* Roanoke lettering is outlined to SVG at build time (make_lettering.py): no font file or Adobe kit needed on the page.
+   The real words sit in .vh for screen readers and search; the SVG is aria-hidden. Sizes in design px from lettering.json */
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.lt{display:inline-block;overflow:visible;fill:currentColor}
+.logo .lt{display:block}
 .logo .sig-text{font-family:"Roanoke Script",var(--adobe-family, "Roanoke Script"),serif;font-size:calc(var(--u) * 57);line-height:calc(var(--u) * 52);letter-spacing:calc(var(--u) * -1);white-space:nowrap}
 .strip{left:0;width:100%}
 .rule{height:0;border-top:max(1px,calc(var(--u) * 1.25)) solid var(--ink)}
@@ -42,39 +45,183 @@ a{color:inherit;text-decoration:none}
 .lk{font-size:calc(var(--u) * 14);line-height:1.21;text-transform:lowercase;white-space:nowrap;font-weight:482;width:auto!important}
 .star{font-size:calc(var(--u) * 23);line-height:1.21;font-weight:482;width:auto!important}
 /* link hover: Readymag's dotted underline (#d285f8, square dots ~1 design px, 1.15 thick) */
-.sub a,.lk{background-repeat:no-repeat;background-position:0 100%;background-size:0% calc(var(--u) * 1.15);
+.sub a,.lk{background-repeat:no-repeat;background-position:0 calc(100% - .11em);background-size:0% calc(var(--u) * 1.15);
   background-image:repeating-linear-gradient(90deg,#d285f8 0 var(--u),transparent var(--u) calc(var(--u) * 2))}
 .sub a:hover,.lk:hover,.sub a:focus-visible,.lk:focus-visible{background-size:100% calc(var(--u) * 1.15)}
-/* phones: Readymag has its own phone layout; here everything just stacks */
+/* phone header + menu: hidden on desktop */
+.mh,.mp{display:none}
+/* phones: Readymag has its own phone layout; here everything stacks under a header copied from battystudio.xyz/plume on a phone:
+   "batty.studio" in Roanoke 38px on a 320-wide phone page (so 100vw/320 per design px), centred, pinned to the top for the
+   first 100px of scroll, then it scrolls away. Load-in as there: .2s ease, from 10 design px higher, faded out. */
 @media (max-width:640px){
-  .pg{height:auto;padding-bottom:24px}
+  :root{--p:calc(100vw / 320)}
+  .pg{height:auto;padding:calc(var(--p) * 56 + 26px) 0 24px}   /* room for the bat to overhang below the logo */
   .w{position:static;width:auto;margin:0 16px}
-  .nav,.sub{font-size:16px;line-height:20px}.sub{font-size:13px}
-  .ltr,.rule{display:none}
-  .strip{margin:16px 0}
-  .bio{font-size:22px;line-height:26px;letter-spacing:-.5px;margin-top:16px}
-  .logo{justify-content:flex-end;height:auto;margin-top:16px}.logo img.sig{width:150px}
-  .contact{font-size:17px;line-height:22px;margin-top:24px}
-  .copy{font-size:17px;line-height:24px;margin-top:32px;white-space:normal}.lk,.star{display:inline-block;margin:8px 0 0 16px;font-size:13px}.star{display:none}
+  .nav,.sub,.logo,.ltr,.rule{display:none}
+  .strip{margin:0 0 16px}
+  .bio{font-size:22px;line-height:26px;letter-spacing:-.5px;margin-top:20px}
+  .contact{font-size:19px;line-height:24px;margin-top:20px;opacity:1}
+  .copy{font-size:17px;line-height:24px;margin-top:40px;white-space:normal}.lk,.star{display:inline-block;margin:8px 0 0 16px;font-size:13px}.star{display:none}
+  .mh{display:flex;position:fixed;z-index:1001;left:0;right:0;top:0;height:calc(var(--p) * 54);align-items:center;justify-content:center;pointer-events:none;will-change:transform}
+  .mh-logo{display:block;margin-top:calc(var(--p) * 2);animation:mh-in .2s ease-in-out backwards}
+  @keyframes mh-in{from{opacity:0;transform:translateY(calc(var(--p) * -10))}}
+  .mh-logo .lt{display:block;width:calc(var(--p) * 103.45)!important;height:calc(var(--p) * 45.15)!important;vertical-align:0!important}
+  /* menu button: the scroll/grid switch's pill (same size, stroke, fill), so it reads over photos too; 44px tap target */
+  .mh-btn{position:absolute;right:8px;top:50%;translate:0 -50%;height:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;display:grid;place-items:center}
+  .mh-btn span{display:block;padding:0 .75em;height:26px;line-height:24px;font-size:13px;letter-spacing:.01em;background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px}
+  .mh-btn:focus-visible{outline:none}.mh-btn:focus-visible span{outline:2px solid var(--ink);outline-offset:2px}
+  .mp{display:flex;flex-direction:column;position:fixed;inset:0;z-index:1000;background:var(--page);padding:calc(var(--p) * 64) 16px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;
+    opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+  .menu-open .mp{opacity:1;visibility:visible;transition:opacity .3s}
+  .mp-grp,.mp-cta,.mp-soc{opacity:0;transform:translateY(8px);transition:opacity .35s,transform .45s cubic-bezier(.2,.7,.2,1)}
+  .menu-open .mp-grp,.menu-open .mp-cta,.menu-open .mp-soc{opacity:1;transform:none}
+  .menu-open .mp > :nth-child(2){transition-delay:.05s}.menu-open .mp > :nth-child(3){transition-delay:.1s}.menu-open .mp > :nth-child(4){transition-delay:.15s}
+  .menu-open .mh{transform:none!important}                      /* the logo stays put while the menu is open */
+  .mp-k{font-size:13px;line-height:20px;margin:0 0 10px;font-weight:438}
+  .mp a{display:block;width:max-content}
+  .mp-big a{font-size:30px;line-height:46px;letter-spacing:-1px;font-weight:315}
+  .mp-big sup{font-size:.43em;letter-spacing:0;vertical-align:1.25em;line-height:0;margin-left:.08em}
+  .mp-grp{margin-bottom:34px}
+  .mp .ext{width:.42em;height:.42em;margin-left:.14em;vertical-align:.55em;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:square}
+  .mp-soc .ext{width:.55em;height:.55em;vertical-align:.35em;stroke-width:1.2}
+  .mp-cta{margin:auto 0 0;padding-top:16px;font-size:21px;line-height:27px;letter-spacing:-.3px}
+  .mp-cta a{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+  .mp-soc{display:flex;gap:22px;margin-top:14px;font-size:13px;font-weight:482;text-transform:lowercase}
+  .mp-soc a{padding:12px 0}
+  html.menu-open,html.menu-open body{overflow:hidden}
 }
+@media (max-width:640px) and (prefers-reduced-motion:reduce){.mh-logo{animation:none}.mp,.mp-grp,.mp-cta,.mp-soc{transition:none}}
+
+/* ---- desktop extras: local times on the IT GLA FL mark, the time beside "Get in touch!", the mini player ---- */
+.tz{position:absolute;margin:0;pointer-events:none;opacity:0;transition:opacity .3s}
+.tz span{position:absolute;top:50%;translate:-50% -50%;font-size:calc(var(--u) * 15);line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ltr{transition:opacity .3s}
+.tz-on .ltr{opacity:.12}.tz-on .tz{opacity:1}
+.ct-t{position:absolute;right:0;top:100%;margin-top:calc(var(--u) * 6);font-size:calc(var(--u) * 11);line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.contact:has(a:hover) .ct-t,.contact a:focus-visible ~ .ct-t{opacity:.7}
+/* mini player: the scroll/grid switch's pill, bottom right */
+.pl{position:fixed;z-index:50;right:calc(var(--u) * 16);bottom:calc(var(--u) * 16);display:flex;align-items:center;gap:calc(var(--u) * 10);
+  padding:calc(var(--u) * 4) calc(var(--u) * 14) calc(var(--u) * 4) calc(var(--u) * 4);background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px;
+  font-size:max(11px,calc(var(--u) * 12));line-height:1;white-space:nowrap}
+.pl button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.pl-pp{width:max(24px,calc(var(--u) * 24));height:max(24px,calc(var(--u) * 24));display:block}
+.pl-pp svg{display:block;width:100%;height:100%;overflow:visible}
+.pl-pp .pa{display:none}.pl.on .pl-pp .pa{display:inline}.pl.on .pl-pp .pl-i{display:none}
+.pl-t b{font-weight:438}.pl-t i{font-style:normal;opacity:.6;margin-left:.3em}
+.pl-sep{opacity:.35}
+.pl-nx{display:flex;align-items:center;gap:.3em}
+.pl-nx em{font-style:normal;opacity:.6;max-width:0;overflow:hidden;transition:max-width .45s cubic-bezier(.2,.7,.2,1)}
+.pl-nx:hover em,.pl-nx:focus-visible em{max-width:16em}
+@media (max-width:640px){.tz,.ct-t,.pl{display:none}}
 </style></head><body>
+<header class="mh"><div class="mh-logo"><span class="vh">batty.studio</span><!--LETTER:logo--></div>
+  <button class="mh-btn" type="button" aria-expanded="false" aria-controls="mp"><span>menu</span></button></header>
+<nav class="mp" id="mp" aria-label="menu">
+  <div class="mp-grp"><p class="mp-k">my work</p><div class="mp-big">
+    <a href="https://battystudio.xyz/plume">plume<sup>(1)</sup></a>
+    <a href="https://digital-aura-demo.framer.website/" target="_blank" rel="noopener">digital aura<sup>(2)</sup></a>
+    <a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">batty.sound<sup>(3)</sup></a>
+    <a href="#aspca" data-lb="aspca">aspca<sup>(4)</sup></a>
+    <a href="#slowly-slowly" data-lb="slowly-slowly">slowly slowly<sup>(5)</sup></a>
+    <a href="#nrdc-our-planet" data-lb="nrdc-our-planet">nrdc<sup>(6)</sup></a>
+  </div></div>
+  <div class="mp-grp mp-big"><a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">my music</a></div>
+  <p class="mp-cta">Interested in chatting? <a href="mailto:janelsheehan@gmail.com">Get in touch!</a></p>
+  <div class="mp-soc"><a href="https://dribbble.com/battydesigns" target="_blank" rel="noopener">dribbble</a><a href="https://soundcloud.com/darkcoretruth/sets" target="_blank" rel="noopener">soundcloud</a><a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">subvert</a></div>
+</nav>
 <main class="pg">
   <div class="w nav" style="--x:9;--y:1.5;--w:78">my work</div>
   <div class="w sub p1" style="--x:16;--y:18.5;--w:59"><a href="https://battystudio.xyz/plume">plume<sup>(1)</sup></a></div>
-  <div class="w sub p2" style="--x:17;--y:34.5;--w:70">cubeflow<sup>(2)</sup></div>
+  <div class="w sub" style="--x:17;--y:34.5;--w:90"><a href="https://digital-aura-demo.framer.website/" target="_blank" rel="noopener">digital aura<sup>(2)</sup></a></div>
   <img class="w ltr" style="--x:456;--y:9.95;--w:113" src="assets/shared/it-gla-fl.svg" alt="IT GLA FL">
   <div class="w nav mm" style="--x:930;--y:1.5;--w:86"><a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">my music</a></div>
   <div class="w strip" style="--x:0;--y:61;--w:1026"><!--SNIPPET--></div>
   <p class="w bio" style="--x:14;--y:470;--w:435">I work with organizations, artists, &amp; impact agencies to envision a shared language for culture, design,<br>+ creative spaces.</p>
-  <div class="w logo" style="--x:837;--y:487;--w:179"><img class="sig" src="assets/shared/batty-studio-logo.png" alt="batty.studio"></div>
+  <div class="w logo" style="--x:837;--y:487;--w:179"><span class="vh">batty.studio</span><!--LETTER:logo--></div>
   <!--ROW2-->
   <p class="w contact" style="--x:614;--y:642;--w:399">Interested in chatting? <a href="mailto:janelsheehan@gmail.com">Get in touch!</a></p>
   <div class="w rule foot" style="--x:0;--b:43.5;--w:1026"></div>
-  <p class="w copy foot" style="--x:15.5;--b:43;--w:427">© 2026 batty.studio (<em>human designer</em> :)</p>
+  <p class="w copy foot" style="--x:15.5;--b:43;--w:427">© 2026 batty.studio (<em><span class="vh">human designer</span><!--LETTER:human-designer--></em> :)</p>
   <a class="w lk foot" style="--x:691.2;--b:23.5" href="https://dribbble.com/battydesigns" target="_blank" rel="noopener">dribbble.com</a>
   <span class="w star foot" style="--x:783.5;--b:24.8" aria-hidden="true">*</span>
   <a class="w lk foot" style="--x:806.4;--b:23.5" href="https://soundcloud.com/darkcoretruth/sets" target="_blank" rel="noopener">Soundcloud.com</a>
   <span class="w star foot" style="--x:923.5;--b:24.8" aria-hidden="true">*</span>
   <a class="w lk foot" style="--x:946.2;--b:23.5;color:#040303" href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">Subvert.fm</a>
 </main>
+<script>window.BW_TRACKS = /*TRACKS*/[];</script>
+<script>
+/* desktop: hover the IT GLA FL mark -> the codes fade and each place's local time sits where its code was.
+   Hover "Get in touch!" -> the time where you are, underneath. HOME is a placeholder until the home city is set. */
+(function () {
+  var HOME = ["Europe/London", "glasgow"];
+  var Z = [["Europe/Rome", .076], ["Europe/London", .497], ["America/New_York", .927]];   // centres of IT / GLA / FL in the lettering
+  function hm(z) { return new Intl.DateTimeFormat("en-GB", { timeZone: z, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()); }
+  var im = document.querySelector(".ltr");
+  if (im) {
+    var tz = document.createElement("p"); tz.className = "w tz"; tz.setAttribute("aria-hidden", "true");
+    tz.style.cssText = im.getAttribute("style") + ";height:calc(var(--u) * 23.1)";
+    tz.innerHTML = Z.map(function (z) { return '<span style="left:' + (z[1] * 100) + '%"></span>'; }).join("");
+    im.after(tz);
+    var sp = tz.querySelectorAll("span"), t = 0;
+    function fill() { Z.forEach(function (z, i) { sp[i].textContent = hm(z[0]); }); }
+    im.addEventListener("mouseenter", function () { fill(); t = setInterval(fill, 15000); document.body.classList.add("tz-on"); });
+    im.addEventListener("mouseleave", function () { clearInterval(t); document.body.classList.remove("tz-on"); });
+    im.title = "";
+  }
+  var ct = document.querySelector(".contact a");
+  if (ct) {
+    var s = document.createElement("span"); s.className = "ct-t"; s.setAttribute("aria-hidden", "true"); ct.after(s);
+    function local() { s.textContent = "it\u2019s " + new Intl.DateTimeFormat("en-US", { timeZone: HOME[0], hour: "numeric", minute: "2-digit" }).format(new Date()).toLowerCase().replace(" ", "") + " in " + HOME[1]; }
+    ct.addEventListener("mouseenter", local); ct.addEventListener("focus", local);
+  }
+})();
+/* mini player: only when there are tracks (window.BW_TRACKS = [{title, artist, src}]). Never autoplays. */
+(function () {
+  var T = window.BW_TRACKS || []; if (!T.length) return;
+  var i = 0, au = new Audio(); au.preload = "none";
+  var el = document.createElement("div"); el.className = "pl"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "music player");
+  el.innerHTML = '<button type="button" class="pl-pp" aria-label="play"><svg viewBox="0 0 56 56" fill="none" aria-hidden="true">' +
+    '<circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" opacity=".25"/>' +
+    '<circle class="ring" cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" stroke-dasharray="144.51" stroke-dashoffset="144.51" transform="rotate(-90 28 28)"/>' +
+    '<path class="pl-i" d="M23 18.5v19L38 28z" fill="currentColor"/><path class="pa" d="M23 19v18M33 19v18" stroke="currentColor" stroke-width="2.5"/></svg></button>' +
+    '<span class="pl-t"><b></b><i></i></span><span class="pl-sep" aria-hidden="true">/</span>' +
+    '<button type="button" class="pl-nx">next <em></em><span aria-hidden="true">\u2192</span></button>';
+  document.body.appendChild(el);
+  var pp = el.querySelector(".pl-pp"), ring = el.querySelector(".ring"), nx = el.querySelector(".pl-nx");
+  function show() {
+    el.querySelector(".pl-t b").textContent = T[i].title; el.querySelector(".pl-t i").textContent = T[i].artist || "";
+    var n = T[(i + 1) % T.length]; nx.querySelector("em").textContent = n.title; nx.setAttribute("aria-label", "next: " + n.title);
+  }
+  function load(k, play) { i = (k + T.length) % T.length; au.src = T[i].src; show(); ring.style.strokeDashoffset = 144.51; if (play) au.play().catch(function () {}); }
+  pp.addEventListener("click", function () { if (!au.src) load(i, true); else if (au.paused) au.play().catch(function () {}); else au.pause(); });
+  nx.addEventListener("click", function () { load(i + 1, !au.paused || el.classList.contains("on")); });
+  au.addEventListener("play", function () { el.classList.add("on"); pp.setAttribute("aria-label", "pause"); });
+  au.addEventListener("pause", function () { el.classList.remove("on"); pp.setAttribute("aria-label", "play"); });
+  au.addEventListener("timeupdate", function () { if (au.duration) ring.style.strokeDashoffset = 144.51 * (1 - au.currentTime / au.duration); });
+  au.addEventListener("ended", function () { load(i + 1, true); });
+  show();
+})();
+</script>
+<script>
+/* phone header: pinned for the first 100px of scroll, then it scrolls away (Readymag's fixed widget + scroll step on /plume).
+   Menu: the two-line button opens a full-screen panel; Esc, the button or any link closes it. */
+(function () {
+  var mh = document.querySelector(".mh"), btn = document.querySelector(".mh-btn"), mp = document.getElementById("mp"), de = document.documentElement;
+  if (!mh) return;
+  // ↗ after every link that leaves the site (same diagonal arrow as the "visit" bubble)
+  mp.querySelectorAll("a[target=_blank]").forEach(function (a) { a.insertAdjacentHTML("beforeend", '<svg class="ext" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5 12 4M5.5 4H12v6.5"/></svg>'); });
+  function pos() { mh.style.transform = "translateY(" + (-Math.max(0, scrollY - 100)) + "px)"; }
+  addEventListener("scroll", pos, { passive: true }); pos();
+  function set(open) { de.classList.toggle("menu-open", open); btn.setAttribute("aria-expanded", open); btn.querySelector("span").textContent = open ? "close" : "menu"; }
+  btn.addEventListener("click", function () { set(!de.classList.contains("menu-open")); });
+  mp.addEventListener("click", function (e) {
+    var a = e.target.closest("a"); if (!a) return;
+    set(false);
+    var lb = a.getAttribute("data-lb"), tile = lb && document.querySelector('.bw-tile[data-slug="' + lb + '"]');
+    if (tile) { e.preventDefault(); tile.click(); }                  // lightbox projects open over the page, as from the strip
+  });
+  addEventListener("keydown", function (e) { if (e.key === "Escape" && de.classList.contains("menu-open")) { set(false); btn.focus(); } });
+  matchMedia("(max-width:640px)").addEventListener("change", function (m) { if (!m.matches) set(false); });
+})();
+</script>
 </body></html>

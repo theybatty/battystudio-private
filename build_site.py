@@ -107,9 +107,9 @@ for _, png, rel in jobs:
 
 # --- PROJECTS blocks, all paths relative to ASSET ---
 STRIP = '''  var PROJECTS = [
-    { slug: "cubeflow", title: "cubeflow", meta: "coming soon", type: "lightbox",
-      thumb: ASSET + "cubeflow/thumb-2.jpg",
-      images: [ { src: ASSET + "cubeflow/01.jpg", alt: "cubeflow detail" } ] },
+    { slug: "digital-aura", title: "digital aura", meta: "framer template", type: "case",
+      href: "https://digital-aura-demo.framer.website/", newTab: true, cursor: "visit",
+      thumb: ASSET + "cubeflow/thumb-2.jpg" },
     { slug: "batty-sound", title: "batty.sound", meta: "subvert.fm", type: "case",
       href: "https://www.subvert.fm/darkcore-truth/ungated", newTab: true, cursor: "listen",   // same link as "my music"
       thumb: ASSET + "batty-sound/thumb-2.jpg",
@@ -118,13 +118,13 @@ STRIP = '''  var PROJECTS = [
       // first frame = the one showing before and after hover: bat-1, the heaviest line weight
       overlay: { float: true, frames: [ ASSET + "shared/bat-1.webp", ASSET + "shared/bat-2.webp", ASSET + "shared/bat-3.webp", ASSET + "shared/bat-4.webp" ],
                  fps: 12, left: "36.04%", top: "-7.54%", width: "80.07%" } },   // 9 design px down + right: clear of "FL"
-    { slug: "plume", title: "plume", meta: "case study", type: "case", featured: true,
+    { slug: "plume", title: "plume", meta: "case study", type: "case", featured: true, cursor: "featured",   // the cursor takes over the bubble's word
       href: "/plume", thumb: ASSET + "plume/thumb-2.jpg" },
-    { slug: "aspca", title: "aspca", meta: "placeholder", type: "lightbox",
+    { slug: "aspca", title: "aspca", meta: "a/b pushdown", type: "lightbox", dark: true,
       thumb: ASSET + "aspca/thumb.jpg", images: [ ASSET + "aspca/01.jpg" ] },
-    { slug: "slowly-slowly", title: "slowly slowly", meta: "placeholder", type: "lightbox",
+    { slug: "slowly-slowly", title: "slowly slowly", meta: "brand tiles", type: "lightbox", pixel: true,   // dithered art: scale it up with hard pixels
       thumb: ASSET + "slowly-slowly/thumb.jpg", images: [ ASSET + "slowly-slowly/01.jpg" ] },
-    { slug: "nrdc-our-planet", title: "nrdc", meta: "our planet", type: "lightbox",
+    { slug: "nrdc-our-planet", title: "nrdc", meta: "landing page", type: "lightbox", dark: true,
       thumb: ASSET + "nrdc-our-planet/thumb.jpg", images: [ NRDC_VIDEO ] }
   ];'''
 if 'plume' in FROM_SITE: STRIP = STRIP.replace('plume/thumb-2.jpg', 'plume/thumb-3.jpg')
@@ -143,7 +143,9 @@ from PIL import Image as _I
 for slug, files in (('slowly-slowly', (('slowly-slowly-thumb.jpg', 'thumb.jpg'), ('slowly-slowly-full.jpg', '01.jpg'))),
                     ('nrdc-our-planet', (('nrdc-our-planet-thumb.jpg', 'thumb.jpg'),))):
     os.makedirs(os.path.join(OUT, 'assets', slug), exist_ok=True)
-    for src, dst in files: _I.open(SITE + src).convert('RGB').save(os.path.join(OUT, 'assets', slug, dst), quality=88)
+    for src, dst in files:   # small JPEGs are copied byte for byte (no re-compression); big ones / other formats -> q95 JPEG, full colour resolution
+        if src.lower().endswith(('.jpg', '.jpeg')) and os.path.getsize(SITE + src) < 700_000: shutil.copyfile(SITE + src, os.path.join(OUT, 'assets', slug, dst))
+        else: _I.open(SITE + src).convert('RGB').save(os.path.join(OUT, 'assets', slug, dst), 'JPEG', quality=95, subsampling=0, optimize=True, progressive=True)
 # nrdc lightbox video: your file if it's in brand/site/ (nrdc-our-planet.mp4), else the Dribbble upload, linked straight from Dribbble's CDN
 if os.path.exists(SITE + 'nrdc-our-planet.mp4'):
     shutil.copy(SITE + 'nrdc-our-planet.mp4', os.path.join(OUT, 'assets/nrdc-our-planet/01.mp4')); _NRDC = 'ASSET + "nrdc-our-planet/01.mp4"'
@@ -151,27 +153,15 @@ else:
     _NRDC = '"https://cdn.dribbble.com/userupload/17866456/file/original-86f7467f16421c1443e26f8bf8f6d581.mp4"'
 STRIP = STRIP.replace('NRDC_VIDEO', _NRDC)
 if 'cubeflow' in FROM_SITE: STRIP = STRIP.replace('cubeflow/thumb-2.jpg', 'cubeflow/thumb-3.jpg')
+# cubeflow is now digital aura: same image for now, in a folder named for the project
+_cf = 'thumb-3.jpg' if 'cubeflow' in FROM_SITE else 'thumb-2.jpg'
+os.makedirs(os.path.join(OUT, 'assets/digital-aura'), exist_ok=True)
+shutil.copy(os.path.join(OUT, 'assets/cubeflow', _cf), os.path.join(OUT, 'assets/digital-aura/thumb.jpg'))
+shutil.rmtree(os.path.join(OUT, 'assets/cubeflow'))
+STRIP = STRIP.replace('cubeflow/' + _cf, 'digital-aura/thumb.jpg')
 if 'batty' in FROM_SITE: STRIP = STRIP.replace('batty-sound/thumb-2.jpg"', 'batty-sound/thumb-3.jpg"' + (', video: ASSET + "batty-sound/loop-1.mp4"' if 'video' in FROM_SITE else ''))
-# tone map: how light each part of a tile is (4x4 grid, 0 = black, 100 = white), so the cursor balloon can flip to lavender over dark areas
-import numpy as _np
-def tone_grid(fp, n=4):
-    im = fit_ratio(Image.open(fp).convert('RGB')).resize((n * 16, round(n * 16 / RATIO)), Image.BOX)
-    a = _np.asarray(im).astype(float) / 255
-    lum = (0.2126 * a[..., 0] + 0.7152 * a[..., 1] + 0.0722 * a[..., 2])
-    h, w = lum.shape
-    return [round(100 * lum[r * h // n:(r + 1) * h // n, c * w // n:(c + 1) * w // n].mean()) for r in range(n) for c in range(n)]
-def add_tones(js):
-    def one(m):
-        block = m.group(0); t = re.search(r'thumb: ASSET \+ "([^"]+)"', block)
-        if not t: return block
-        g = tone_grid(os.path.join(OUT, 'assets', t.group(1)))
-        return block.replace('{ slug: ', '{ tone: [' + ','.join(map(str, g)) + '], slug: ', 1)
-    return re.sub(r'\{ slug: "[^"]+".*?(?=\n    \{ slug: |\n  \];)', one, js, flags=re.S)
-STRIP = add_tones(STRIP)
-print('tones:', re.findall(r'tone: \[([^\]]+)\], slug: "([^"]+)"', STRIP))
+# (tone maps are no longer used: very dark tiles are flagged by hand with dark: true)
 LIGHTBOX = '''  var PROJECTS = [
-    { slug: "cubeflow", title: "cubeflow", meta: "coming soon", type: "lightbox",
-      images: [ { src: ASSET + "cubeflow/01.jpg", alt: "cubeflow detail" } ] },
     { slug: "batty-sound", title: "batty.sound", meta: "subvert.fm", type: "lightbox",
       images: [ ASSET + "batty-sound/01.jpg", ASSET + "batty-sound/02.jpg" ] },
     { slug: "aspca", title: "aspca", meta: "placeholder", type: "lightbox",
@@ -183,7 +173,6 @@ LIGHTBOX = '''  var PROJECTS = [
   ];'''
 LIGHTBOX = LIGHTBOX.replace('NRDC_VIDEO', _NRDC)
 TEST_STRIP = (STRIP
-  .replace('{ src: ASSET + "cubeflow/01.jpg", alt: "cubeflow detail" }', '{ src: ASSET + "cubeflow/01.jpg", alt: "cubeflow detail", caption: "the lightbox can show a different image than the tile" }')
   .replace('images: [ ASSET + "batty-sound/01.jpg", ASSET + "batty-sound/02.jpg" ]', 'images: [ { src: ASSET + "batty-sound/01.jpg", caption: "multi-image: arrow keys, swipe, or the arrows" }, { src: ASSET + "batty-sound/02.jpg", caption: "frame 2" } ]')
   .replace('href: "/plume"', 'href: "https://battystudio.xyz/plume"')
   .replace('meta: "placeholder"', 'meta: "new"'))
@@ -225,14 +214,32 @@ strip = strip.replace('intro: "deal",', 'intro: (location.hash.match(/intro=(\\w
 assert 'location.hash.match' in strip
 # test page: logo image when Adobe Fonts isn't set up yet
 strip = strip.replace('img: "" },', 'img: ASSET + "shared/batty-studio-logo.png" },', 1)
-# Roanoke Script: local only. local-fonts/.gitignore keeps the file out of the public repo (licence: no redistribution)
-os.makedirs(os.path.join(OUT, 'local-fonts'), exist_ok=True)
-shutil.copy('brand/fonts/RoanokeScript.ttf', os.path.join(OUT, 'local-fonts/RoanokeScript.ttf'))
-open(os.path.join(OUT, 'local-fonts/.gitignore'), 'w').write('# licensed font: never commit it\n*\n!.gitignore\n')
+# (no font file ships any more: Roanoke is outlined to SVG, see make_lettering.py)
 # test pages: laid out exactly like the Readymag page (design px from battystudio.xyz, scaled like Readymag scales it)
 shutil.copy('brand/it-gla-fl.svg', os.path.join(OUT, 'assets/shared/it-gla-fl.svg'))
 shutil.copy('brand/batty-studio-logo.png', os.path.join(OUT, 'assets/shared/batty-studio-logo.png'))
 shell = open('rm_shell.html').read()
+# --- mini player tracks ---
+# real tracks: drop mp3s in private/brand/audio/ named "01 ungated.mp3" (number = order, rest = title); they go on index/grid.
+# test pages always get three generated test tones, so the player can be tried before the real files exist.
+def _title(f): return re.sub(r'^\d+[ ._-]*', '', os.path.splitext(f)[0])
+REAL_TRACKS = []
+if os.path.isdir('brand/audio'):
+    for f in sorted(x for x in os.listdir('brand/audio') if x.lower().endswith('.mp3')):
+        slug = re.sub(r'[^a-z0-9]+', '-', _title(f).lower()).strip('-')
+        os.makedirs(os.path.join(OUT, 'assets/audio'), exist_ok=True); shutil.copyfile('brand/audio/' + f, os.path.join(OUT, 'assets/audio', slug + '.mp3'))
+        REAL_TRACKS.append({'title': _title(f), 'artist': 'darkcore truth', 'src': 'assets/audio/' + slug + '.mp3'})
+TEST_TRACKS = []
+for n, (hz, name) in enumerate(((220, 'test tone a'), (277, 'test tone b'), (330, 'test tone c')), 1):
+    out = os.path.join(OUT, 'assets/audio/test-%d.mp3' % n); os.makedirs(os.path.dirname(out), exist_ok=True)
+    if shutil.which('ffmpeg'):
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=%d:duration=12' % hz, '-af', 'volume=0.15,afade=t=in:d=0.3,afade=t=out:st=11.5:d=0.5',
+                        '-ac', '1', '-b:a', '32k', out], check=True)
+        TEST_TRACKS.append({'title': name, 'artist': 'test', 'src': 'assets/audio/test-%d.mp3' % n})
+TRACKS_TEST_JS = '/*TRACKS*/' + json.dumps(TEST_TRACKS)
+TRACKS_REAL_JS = '/*TRACKS*/' + json.dumps(REAL_TRACKS)
+assert '/*TRACKS*/[]' in shell
+shell = shell.replace('/*TRACKS*/[]', TRACKS_TEST_JS, 1)
 shell = shell.replace('</title>', '</title>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>', 1)   # same GSAP as the live site
 ADOBE = """<script>
 /* Logo font. The live site sets batty.studio in P22 Roanoke Script (Adobe Fonts, 1 style).
@@ -275,7 +282,10 @@ SCROLL_FX = """<script>
   var ease = function (t) { t = Math.max(0, Math.min(1, t)); return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
   function frame() {
     var y = scrollY, k = innerWidth / 1026, phone = innerWidth <= 640;   // k = one design px on this screen
-    paint(ease(y / (95 * k)));
+    // the darker purple only once there's a third row of projects to scroll into (grid page); otherwise stay lavender
+    var grid = !!document.querySelector("[data-bw-row2]"), rows = Math.ceil(document.querySelectorAll(".bw-tile").length / 3);
+    paint(grid && rows >= 3 ? ease(y / (95 * k)) : 0);
+    if (phone) { ct.style.opacity = 1; ct.style.transform = "none"; return; }   // phones: no rise, it's there from the start
     var top = ct.offsetTop + (ct.offsetParent ? ct.offsetParent.offsetTop : 0);   // resting position (transforms don't move offsetTop)
     var p = ease((y + innerHeight - top) / (70 * (phone ? 1 : k)));
     ct.style.opacity = p.toFixed(3);
@@ -290,13 +300,43 @@ def LINK(k, v):   # demo-bar link that keeps the other #settings (intro / motion
     return f'<a href="#{k}={v}" onclick="return bwP(\'{k}\',\'{v}\')" style="color:#000;text-decoration:underline">{v}</a>'
 DEMO_BAR = (
   '<nav class="bw-demo" style="position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:60;opacity:.85;font:14px/1 Helvetica,Arial,sans-serif;background:#ddd5e9;border:1px solid #000;border-radius:99px;padding:10px 14px">'
-  'test page · load-in: '
+  'test page · build ' + __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%m-%d %H:%M') + ' UTC · load-in: '
   + ' / '.join(LINK('intro', k) for k in ('deal', 'focus', 'none'))
   + '</nav>'
   + '<script>if(location.protocol!=="file:"&&!/demo/.test(location.hash))document.querySelector(".bw-demo").remove();</script>'   # the test bar only shows locally (or with #demo)
   + '<script>function bwP(k,v){var h=location.hash.slice(1).split("&").filter(function(x){return x&&x.indexOf(k+"=")!==0});h.push(k+"="+v);location.hash=h.join("&");location.reload();return false}</script>')
-shell = shell.replace('</title>', '</title>\n<meta name="robots" content="noindex">\n' + ADOBE, 1)   # dev link: keep it out of search results
-shell = shell.replace('</body>', DEMO_BAR + '\n' + ADOBE_RUN + '\n' + SCROLL_FX + '\n</body>', 1)
+shell = shell.replace('</title>', '</title>\n<meta name="robots" content="noindex">', 1)   # dev link: keep it out of search results
+SCROLL_DEBUG = r'''<script>
+/* add #debug to the address: a live panel that shows every wheel event and every scroll, so we can see on your Mac
+   exactly where a flick goes. Nothing runs without #debug. */
+if (/debug/.test(location.hash)) (function () {
+  var box = document.createElement("pre");
+  box.style.cssText = "position:fixed;left:8px;top:8px;z-index:2147483647;margin:0;padding:8px 10px;max-width:46vw;font:11px/1.35 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.92);color:#000;border:1px solid #000;border-radius:6px;pointer-events:none;white-space:pre-wrap";
+  document.body.appendChild(box);
+  var log = [], t0 = performance.now(), sc = 0, lastY = scrollY;
+  function who(el) { if (!el || !el.tagName) return "?"; return el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""); }
+  function scroller(el) { for (; el && el !== document.documentElement; el = el.parentElement) { var cs = getComputedStyle(el); if (/(auto|scroll|hidden)/.test(cs.overflowY + cs.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) return who(el) + " (" + cs.overflowX + "/" + cs.overflowY + ")"; } return "page"; }
+  function line(s) { log.unshift(((performance.now() - t0) / 1000).toFixed(2) + "s " + s); log.length = Math.min(log.length, 14); draw(); }
+  function draw() {
+    var de = document.scrollingElement || document.documentElement;
+    box.textContent = navigator.userAgent.replace(/^.*\) /, "").slice(0, 60) + "\nscrollY " + Math.round(scrollY) + " of " + (de.scrollHeight - innerHeight) + "  (page " + de.scrollHeight + " tall, window " + innerHeight + ")  scroll events " + sc + "\n\n" + log.join("\n");
+  }
+  addEventListener("wheel", function (e) {
+    var tgt = who(e.target), sc2 = scroller(e.target);
+    setTimeout(function () { line("wheel dx " + e.deltaX.toFixed(1) + " dy " + e.deltaY.toFixed(1) + " mode " + e.deltaMode + (e.defaultPrevented ? " BLOCKED" : "") + "  on " + tgt + "  -> " + sc2); }, 0);
+  }, { passive: true, capture: true });
+  addEventListener("scroll", function () { sc++; var y = scrollY; if (Math.abs(y - lastY) > 0) line("page scrolled to " + Math.round(y)); lastY = y; }, { passive: true });
+  document.addEventListener("scroll", function (e) { if (e.target !== document) line("scroll inside " + who(e.target)); }, { passive: true, capture: true });
+  draw();
+})();
+</script>'''
+shell = shell.replace('</body>', DEMO_BAR + '\n' + SCROLL_FX + '\n' + SCROLL_DEBUG + '\n</body>', 1)
+# Roanoke lettering as inline SVG (outlined by make_lettering.py from the licensed font, which never ships)
+LET = json.load(open('brand/lettering/lettering.json'))
+for name, m in LET.items():
+    svg = open('brand/lettering/%s.svg' % name).read().replace('<svg ', '<svg class="lt" aria-hidden="true" focusable="false" style="width:calc(var(--u) * %s);height:calc(var(--u) * %s);vertical-align:calc(var(--u) * -%s)" ' % (m['width'], m['ascent'] + m['descent'], m['descent']), 1)
+    assert '<!--LETTER:%s-->' % name in shell, name
+    shell = shell.replace('<!--LETTER:%s-->' % name, svg)   # the logo appears twice: desktop spot + phone header
 page = shell.replace('<!--SNIPPET-->', '\n' + strip + '\n')
 SCROLL_PAGE = (page.replace('scrollPage: "/",', 'scrollPage: "work-strip-test.html",', 1).replace('gridPage: "/grid",', 'gridPage: "work-grid-test.html",', 1)
   )
@@ -318,7 +358,21 @@ GL_PAGE = (GL_PAGE.replace('webgl: false,', 'webgl: true,', 1)
   .replace('</nav>', ' · motion: ' + ' / '.join(LINK('motion', m) for m in ('ribbon-in-curve-drag', 'curve', 'ribbon', 'flex')) + '</nav>', 1))
 assert 'webgl: true' in GL_PAGE and 'data:image/jpeg;base64' in GL_PAGE and 'motion=' in GL_PAGE
 put('work-strip-webgl-test.html', GL_PAGE.encode())
-put('index.html', GL_PAGE.replace('<title>Work strip test (WebGL)</title>', '<title>batty.studio — work</title>', 1).encode())   # the share link's front page
+# --- share set (the hosted link): index.html (WebGL strip) + grid.html, linked to each other, no inlined images
+#     (over https the browser lets WebGL read the real files, so the page is ~2MB lighter)
+SHARE_TITLE = '<title>batty.studio — work</title>'
+def share(html):
+    html = html.replace(TRACKS_TEST_JS, TRACKS_REAL_JS, 1)     # hosted pages: only real tracks (none yet = no player)
+    return (html.replace('scrollPage: "work-strip-webgl-test.html",', 'scrollPage: "index.html",', 1)
+                .replace('scrollPage: "work-strip-test.html",', 'scrollPage: "index.html",', 1)
+                .replace('gridPage: "work-grid-test.html",', 'gridPage: "grid.html",', 1))
+INDEX = (SCROLL_PAGE.replace('<!--ROW2-->', '').replace('webgl: false,', 'webgl: true,', 1)
+  .replace('<title>Work strip test</title>', SHARE_TITLE, 1))
+# opened from Finder (file://) the browser won't let WebGL read the images, so the curve can't run:
+# send local double-clicks to the self-contained WebGL test page instead. Hosted, this line does nothing.
+INDEX = INDEX.replace('<meta name="robots" content="noindex">', '<meta name="robots" content="noindex">\n<script>if(location.protocol==="file:")location.replace("work-strip-webgl-test.html"+location.hash)</script>', 1)
+assert 'location.protocol==="file:")location.replace' in INDEX
+put('index.html', share(INDEX).encode())
 # grid page: same header, nav and row 1; row 2 under the bio / logo; contact + footer move down to make room
 GRID_PH = 1190
 GRID_PAGE = (SCROLL_PAGE.replace('layout: "rail",        // this page', 'layout: "grid",        // this page', 1)
@@ -329,22 +383,39 @@ GRID_PAGE = (SCROLL_PAGE.replace('layout: "rail",        // this page', 'layout:
 assert 'data-bw-row2' in GRID_PAGE and 'layout: "grid"' in GRID_PAGE and '--y:1100' in GRID_PAGE
 put('work-grid-v1-test.html', GRID_PAGE.encode())   # the first grid (row 2 under the bio): kept for reference, no longer linked
 # the grid (was "grid 2"): row 2 straight under row 1 (logo stays put, so only the top of row 2 shows in the first screen); bio moves below row 2
-G2_ROW2, G2_BIO = 562, 975
+G2_ROW2, G2_BIO = 552, 965           # row 2 tucked 10 design px closer to the logo (bio follows)
 G2_CONTACT = G2_BIO + 172            # same gap as bio -> contact on the homepage (470 -> 642)
 GRID2_PAGE = (SCROLL_PAGE.replace('layout: "rail",        // this page', 'layout: "grid",        // this page', 1)
+  .replace('scrollPage: "work-strip-test.html",', 'scrollPage: "work-strip-webgl-test.html",', 1)   # back to the WebGL strip, not the flat one
   .replace('<title>Work strip test</title>', '<title>Work grid test</title>', 1)
   .replace('<main class="pg">', '<main class="pg" style="--ph:%d">' % (G2_CONTACT + 90), 1)
   .replace('<!--ROW2-->', '<div class="w strip" style="--x:0;--y:%d;--w:1026"><div data-bw-row2></div></div>' % G2_ROW2, 1)
   .replace('<p class="w bio" style="--x:14;--y:470;--w:435"', '<p class="w bio" style="--x:14;--y:%d;--w:435"' % G2_BIO, 1)
   .replace('<p class="w contact" style="--x:614;--y:642;--w:399">', '<p class="w contact" style="--x:614;--y:%d;--w:399">' % G2_CONTACT, 1))
 assert '--y:%d;--w:435' % G2_BIO in GRID2_PAGE and 'data-bw-row2' in GRID2_PAGE
+# row 2 must peek in the first screen, or switching to grid looks like nothing happened. The page is laid out in width units
+# (like Readymag), so on wide, short windows (1920x950) row 2 falls below the fold, and there is no room to lift it: the logo
+# sits in the gap. So when less than 72px of row 2 shows, the page eases down just enough to show 120px, once, after the load-in.
+PEEK = '''<script>
+(function () {
+  var r2 = document.querySelector("[data-bw-row2]"); if (!r2 || innerWidth <= 640) return;
+  var moved = false; ["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (e) { addEventListener(e, function () { moved = true; }, { once: true, passive: true }); });
+  addEventListener("load", function () { setTimeout(function () {
+    if (moved || scrollY > 0) return;
+    var show = innerHeight - r2.getBoundingClientRect().top;
+    if (show < 72) scrollTo({ top: 120 - show, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, 1100); });
+})();
+</script>'''
+GRID2_PAGE = GRID2_PAGE.replace('</body>', PEEK + '\n</body>', 1)
 put('work-grid-test.html', GRID2_PAGE.encode())   # the grid: row 2 under the logo, bio below it
+put('grid.html', share(GRID2_PAGE).replace('<title>Work grid test</title>', SHARE_TITLE, 1).encode())
 # the full-screen overlay version, kept for reference
 OVERLAY_PAGE = page.replace('<!--ROW2-->', '').replace('gridMode: "page",', 'gridMode: "overlay",', 1).replace('<title>Work strip test</title>', '<title>Work strip test (grid overlay)</title>', 1)
 assert 'gridMode: "overlay"' in OVERLAY_PAGE
 put('work-strip-overlay-test.html', OVERLAY_PAGE.encode())
 print('built', OUT)
 # the recording crops are only a fallback: drop them where the battystudio.xyz originals exist
-for d in ('cubeflow', 'batty-sound', 'plume'):
+for d in ('batty-sound', 'plume'):
     if os.path.exists(os.path.join(OUT, 'assets', d, 'thumb-3.jpg')):
         os.remove(os.path.join(OUT, 'assets', d, 'thumb-2.jpg'))
