@@ -295,7 +295,7 @@
   }
   .bw-lb.open { opacity: 1; visibility: visible; transition: opacity .45s var(--bw-ease); }
   /* cascade entrance: the real image waits underneath while the WebGL tiles fly in, then takes over */
-  .bw-lb.bw-fx .bw-lb-fig img { opacity: 0; animation: none; }
+  .bw-lb.bw-fx .bw-lb-fig img, .bw-lb.bw-fx .bw-lb-fig video { opacity: 0; animation: none; }
   .bw-lbfx { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2147483002; pointer-events: none; }
   .bw-lb-top, .bw-lb-bot {
     display: flex; align-items: baseline; justify-content: space-between; gap: 1em;
@@ -432,7 +432,7 @@
     textScale: 1,          // multiply all strip text sizes (e.g. 0.9 = 10% smaller)
     // motion (needs GSAP on the page; without it everything still works, just without these)
     intro: "deal",         // strip load-in, one tile at a time: "deal" | "focus" | "none"
-    lbFx: "cascade",       // lightbox entrance from a tile: "cascade" (WebGL: the thumb breaks into tiles that flip over to the full image) | "" (plain fade)
+    lbFx: "cascade",       // lightbox entrance from a tile (WebGL): cascade | pixel | dissolve | fluid | mosaic | "" (plain fade). ?fx=name in the address overrides it
     webgl: false,          // WebGL planes: cards bend while the strip or page moves (flat and identical at rest)
     glMotion: "ribbon-in-curve-drag",   // how they bend: "ribbon-in-curve-drag" (ribbon on load-in, then curve when dragged) | "curve" (drum) | "ribbon" (film edges curl) | "flex" (each card on its own spring)
     dragCue: true,         // (unused now: the <-> sits on the right of the strip, where the arrow was)
@@ -1270,12 +1270,12 @@
     var p = BY[slug]; if (!p || !p.images || !p.images.length) return;
     cur = p; idx = 0; lastFocus = document.activeElement;
     $(".bw-lb-title").innerHTML = p.title + (p.meta ? " <small>(" + p.meta + ")</small>" : "");
-    var fx = from && OPTIONS.lbFx === "cascade" && !reduce && !isVid(norm(p.images[0]).src);
+    var fx = from && OPTIONS.lbFx && !reduce;      // images and videos (a video needs to be on this site's own server)
     function show() { lb.classList.add("open"); lb.setAttribute("aria-hidden", "false"); }
     render();
     if (fx) {                                     // the lightbox opens the moment the tiles are ready to fly (the tile stays in view until then)
       lb.classList.add("bw-fx");
-      cascade(from, norm(p.images[0]).src, show, function () { var im = $(".bw-lb-fig img"); if (im) im.style.animation = "none"; lb.classList.remove("bw-fx"); show(); });
+      cascade(from, norm(p.images[0]).src, show, function () { var im = $(".bw-lb-fig img, .bw-lb-fig video"); if (im) im.style.animation = "none"; lb.classList.remove("bw-fx"); show(); });
     } else show();
     setTimeout(function () { $(".bw-lb-close").focus({ preventScroll: true }); }, 30);
   }
@@ -1303,38 +1303,63 @@
      randomness. Then the real <img> takes over and the canvas fades away. Any failure (no WebGL, image not readable) = the
      normal fade-in, untouched. */
   var FX = null;
+  var FX_MODES = ["cascade", "pixel", "dissolve", "fluid", "mosaic"];
+  function fxMode() {                                   // ?fx=pixel in the address overrides OPTIONS.lbFx (for comparing them)
+    var q = (location.search.match(/[?&]fx=([a-z]+)/) || [])[1];
+    return FX_MODES.indexOf(q) > -1 ? q : (FX_MODES.indexOf(OPTIONS.lbFx) > -1 ? OPTIONS.lbFx : "cascade");
+  }
   function fxInit() {
     if (FX) return FX;
     var c = document.createElement("canvas"); c.className = "bw-lbfx"; c.setAttribute("aria-hidden", "true");
     var gl = c.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: true }); if (!gl) return (FX = false);
-    var vs = "attribute vec2 aC; attribute vec2 aK; attribute float aD;" +
+    var ROUND = "vec2 rd=max(abs(vP-(uR.xy+uR.zw*.5))-(uR.zw*.5-uRad),0.); if(length(rd)>uRad+.5) discard;";   // corners grow to the lightbox's 22px
+    // 1. tiles: the grid flips (cascade = big tiles, pixel = tiny ones)
+    var vsT = "attribute vec2 aC; attribute vec2 aK; attribute float aD;" +
       "uniform vec2 uG; uniform vec4 uR; uniform vec2 uV; uniform float uT; uniform float uDur;" +
       "varying vec2 vA; varying vec2 vB; varying float vS; varying float vSh; varying vec2 vP;" +
       "void main(){ vec2 cs=uR.zw/uG; vec2 o=uR.xy+aK*cs; float p=clamp((uT-aD)/uDur,0.,1.); p=p*p*(3.-2.*p);" +
       " float a=p*3.14159265; float c=cos(a); float l=sin(a);" +
-      " vec2 q=vec2(.5+(aC.x-.5)*c, .5+(aC.y-.5)*(1.+.35*l*(aC.x-.5)*sign(c+1e-4)));" +   // flip about the tile's vertical axis, a hint of perspective
-      " q=.5+(q-.5)*(1.+.12*l);" +                                                         // lifts a little mid-flip
-      " vec2 pos=o+q*cs; vP=pos;" +
+      " vec2 q=vec2(.5+(aC.x-.5)*c, .5+(aC.y-.5)*(1.+.35*l*(aC.x-.5)*sign(c+1e-4)));" +
+      " q=.5+(q-.5)*(1.+.12*l); vec2 pos=o+q*cs; vP=pos;" +
       " vA=(aK+aC)/uG; vB=(aK+vec2(1.-aC.x,aC.y))/uG; vS=step(c,0.); vSh=l;" +
       " gl_Position=vec4(pos.x/uV.x*2.-1., 1.-pos.y/uV.y*2., 0., 1.); }";
-    var fs = "precision highp float; uniform sampler2D uA; uniform sampler2D uB; uniform vec4 uCrop; uniform vec4 uR; uniform float uRad; uniform float uOp;" +
+    var fsT = "precision highp float; uniform sampler2D uA; uniform sampler2D uB; uniform vec4 uCrop; uniform vec4 uR; uniform float uRad; uniform float uOp;" +
       "varying vec2 vA; varying vec2 vB; varying float vS; varying float vSh; varying vec2 vP;" +
-      "void main(){ vec2 d=max(abs(vP-(uR.xy+uR.zw*.5))-(uR.zw*.5-uRad),0.); if(length(d)>uRad+.5) discard;" +   // rounded corners grow toward the lightbox's 22px
-      " vec4 col = vS<.5 ? texture2D(uA, uCrop.xy+vA*uCrop.zw) : texture2D(uB, vB);" +
-      " col.rgb*=1.-.38*vSh; gl_FragColor=col*uOp; }";
+      "void main(){ " + ROUND + " vec4 col = vS<.5 ? texture2D(uA, uCrop.xy+vA*uCrop.zw) : texture2D(uB, vB); col.rgb*=1.-.38*vSh; gl_FragColor=col*uOp; }";
+    // 2. one surface, per-pixel: dissolve (dithered pixels switch over, rippling from the click), fluid (the thumb melts into the
+    //    image through flowing noise), mosaic (big blocks resolve down to the full image)
+    var vsQ = "attribute vec2 aC; uniform vec4 uR; uniform vec2 uV; varying vec2 vU; varying vec2 vP;" +
+      "void main(){ vec2 pos=uR.xy+aC*uR.zw; vU=aC; vP=pos; gl_Position=vec4(pos.x/uV.x*2.-1., 1.-pos.y/uV.y*2., 0., 1.); }";
+    var fsQ = "precision highp float; uniform sampler2D uA; uniform sampler2D uB; uniform vec4 uCrop; uniform vec4 uR; uniform float uRad; uniform float uOp;" +
+      "uniform float uP; uniform float uT; uniform float uMode; uniform vec2 uK; varying vec2 vU; varying vec2 vP;" +
+      "float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }" +
+      "float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1.,0.)),f.x), mix(h(i+vec2(0.,1.)),h(i+1.),f.x), f.y); }" +
+      "float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*n(p); p*=2.03; a*=.5; } return s; }" +
+      "vec4 A(vec2 u){ return texture2D(uA, uCrop.xy+clamp(u,0.,1.)*uCrop.zw); } vec4 B(vec2 u){ return texture2D(uB, clamp(u,0.,1.)); }" +
+      "void main(){ " + ROUND +
+      " vec2 u=vU; float asp=uR.z/uR.w; vec2 q=vec2(u.x*asp,u.y); float dist=length(q-vec2(uK.x*asp,uK.y))/max(asp,1.); vec4 col;" +
+      " if(uMode<.5){ float r=h(floor(vP/3.)); float front=clamp(uP*1.7-dist*.7,0.,1.); col=mix(A(u),B(u),step(r,front)); }" +
+      " else if(uMode<1.5){ vec2 w=vec2(fbm(q*2.2+uT*.9), fbm(q*2.2+vec2(5.2,1.3)-uT*.9))-.5; float s=sin(clamp(uP,0.,1.)*3.14159)*.3;" +
+      "   float m=smoothstep(0.,.25, uP*1.25-dist*.5-fbm(q*2.+w*1.5+uT*.5)*.55+.05); col=mix(A(u+w*s), B(u-w*s*(1.-m)), m); }" +
+      " else { float bs=mix(56.,1.,smoothstep(0.,.9,uP)); vec2 g=(floor((vP-uR.xy)/bs)+.5)*bs; vec2 uu=g/uR.zw; col=mix(A(uu),B(uu),smoothstep(.12,.55,uP-dist*.12)); }" +
+      " gl_FragColor=col*uOp; }";
     function sh(t, src) { var o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+    function prog(v, f, un, at) {
+      var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, v)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));   // shared uniforms (uR) must match precision: highp in both
+      var U = {}, A = {}; un.forEach(function (x) { U[x] = gl.getUniformLocation(pr, x); }); at.forEach(function (x) { A[x] = gl.getAttribLocation(pr, x); });
+      return { pr: pr, U: U, A: A };
+    }
     try {
-      var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
-      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); gl.useProgram(pr);   // uR is in both shaders: same precision (highp) or it won't link
+      var T = prog(vsT, fsT, ["uG", "uR", "uV", "uT", "uDur", "uA", "uB", "uCrop", "uRad", "uOp"], ["aC", "aK", "aD"]);
+      var Q = prog(vsQ, fsQ, ["uR", "uV", "uA", "uB", "uCrop", "uRad", "uOp", "uP", "uT", "uMode", "uK"], ["aC"]);
     } catch (err) { console.warn("[bw-lbfx]", err); return (FX = false); }
-    var U = {}; ["uG", "uR", "uV", "uT", "uDur", "uA", "uB", "uCrop", "uRad", "uOp"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
-    var A = { aC: gl.getAttribLocation(pr, "aC"), aK: gl.getAttribLocation(pr, "aK"), aD: gl.getAttribLocation(pr, "aD") };
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    return (FX = { c: c, gl: gl, U: U, A: A, buf: gl.createBuffer(), tA: gl.createTexture(), tB: gl.createTexture() });
+    return (FX = { c: c, gl: gl, T: T, Q: Q, buf: gl.createBuffer(), tA: gl.createTexture(), tB: gl.createTexture() });
   }
   function fxTex(gl, t, img, nearest) {
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);       // throws if the image isn't readable (file://, other host)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);       // throws if the image/video isn't readable (file://, another host)
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (w) { gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); });
     var f = nearest ? gl.NEAREST : gl.LINEAR;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
@@ -1342,44 +1367,60 @@
   function cascade(from, src, start, done) {
     var media = from.tile.querySelector(".bw-media"), thumb = media && media.querySelector("img");
     var X = fxInit(); if (!X || !thumb || !thumb.naturalWidth) return done();
-    var full = new Image(), started = false, giveUp = setTimeout(function () { if (!started) { started = true; done(); } }, 900);   // slow network: no effect
-    full.onload = function () { if (started) return; started = true; clearTimeout(giveUp); run(); };
-    full.onerror = function () { if (!started) { started = true; clearTimeout(giveUp); done(); } };
-    full.src = src;
+    var vid = isVid(src), full, started = false;
+    var giveUp = setTimeout(function () { if (!started) { started = true; done(); } }, vid ? 1500 : 900);   // slow network: no effect, plain fade
+    function ready() { if (started) return; started = true; clearTimeout(giveUp); run(); }
+    function fail() { if (!started) { started = true; clearTimeout(giveUp); done(); } }
+    if (vid) {                                          // a video lands as its first frame; the real <video> plays once it takes over
+      full = document.createElement("video"); full.muted = true; full.playsInline = true; full.preload = "auto";
+      full.addEventListener("loadeddata", ready, { once: true }); full.addEventListener("error", fail, { once: true }); full.src = src; full.load();
+    } else { full = new Image(); full.onload = ready; full.onerror = fail; full.src = src; }
     function run() {
-      var gl = X.gl, c = X.c, U = X.U, A = X.A, dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
-      var pixel = from.tile.classList.contains("is-pixel");
-      try { fxTex(gl, X.tA, thumb, pixel); fxTex(gl, X.tB, full, pixel); } catch (err) { console.warn("[bw-lbfx] image not readable, plain fade", err); return done(); }
+      var gl = X.gl, c = X.c, dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, mode = fxMode();
+      var pixel = from.tile.classList.contains("is-pixel") || mode === "mosaic";
+      try { fxTex(gl, X.tA, thumb, pixel); fxTex(gl, X.tB, full, pixel && mode !== "mosaic"); } catch (err) { console.warn("[bw-lbfx] not readable here (another host or file://), plain fade", err); return done(); }
       start();
-      // where it starts (the tile) and where it lands (the lightbox <img>, contain-fitted, never upscaled)
+      var fw = vid ? full.videoWidth : full.naturalWidth, fh = vid ? full.videoHeight : full.naturalHeight;
+      // where it starts (the tile) and where it lands (the lightbox media, contain-fitted, never upscaled)
       var s = media.getBoundingClientRect(), fig = $(".bw-lb-fig").getBoundingClientRect();
-      var k = Math.min(1, fig.width / full.naturalWidth, fig.height / full.naturalHeight), dw = full.naturalWidth * k, dh = full.naturalHeight * k;
+      var k = Math.min(1, fig.width / fw, fig.height / fh), dw = fw * k, dh = fh * k;
       var S = [s.left, s.top, s.width, s.height], D = [fig.left + (fig.width - dw) / 2, fig.top + (fig.height - dh) / 2, dw, dh];
-      // the thumb is cover-cropped in its tile: sample the same crop
       var ra = s.width / s.height, ri = thumb.naturalWidth / thumb.naturalHeight, crop = ri > ra ? [(1 - ra / ri) / 2, 0, ra / ri, 1] : [0, (1 - ri / ra) / 2, 1, ri / ra];
-      // grid: square-ish tiles on the landing shape; delays ripple out from the click
-      var cols = W < 640 ? 9 : 14, rows = Math.max(4, Math.round(cols * dh / dw));
-      var cx = (from.x - s.left) / s.width, cy = (from.y - s.top) / s.height, data = [], maxD = 0;
-      for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
-        var dx = (i + .5) / cols - cx, dy = ((j + .5) / rows - cy) * (dh / dw), dl = .1 + Math.sqrt(dx * dx + dy * dy) * .55 + Math.random() * .14; maxD = Math.max(maxD, dl);
-        [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]].forEach(function (q) { data.push(q[0], q[1], i, j, dl); });
+      var cx = (from.x - s.left) / s.width, cy = (from.y - s.top) / s.height;
+      var P, data, n, END, MOVE = 1.0;
+      if (mode === "cascade" || mode === "pixel") {
+        P = X.T; gl.useProgram(P.pr);
+        var small = mode === "pixel", cols = small ? (W < 640 ? 30 : 64) : (W < 640 ? 9 : 14), rows = Math.max(4, Math.round(cols * dh / dw)), dur = small ? .32 : .5, maxD = 0;
+        data = [];
+        for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
+          var dx = (i + .5) / cols - cx, dy = ((j + .5) / rows - cy) * (dh / dw), dl = .1 + Math.sqrt(dx * dx + dy * dy) * (small ? .5 : .55) + Math.random() * (small ? .22 : .14); maxD = Math.max(maxD, dl);
+          [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]].forEach(function (q) { data.push(q[0], q[1], i, j, dl); });
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, X.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(P.A.aC); gl.vertexAttribPointer(P.A.aC, 2, gl.FLOAT, false, 20, 0);
+        gl.enableVertexAttribArray(P.A.aK); gl.vertexAttribPointer(P.A.aK, 2, gl.FLOAT, false, 20, 8);
+        gl.enableVertexAttribArray(P.A.aD); gl.vertexAttribPointer(P.A.aD, 1, gl.FLOAT, false, 20, 16);
+        gl.uniform2f(P.U.uG, cols, rows); gl.uniform1f(P.U.uDur, dur); n = data.length / 5; END = Math.max(MOVE, maxD + dur) + .04;
+      } else {
+        P = X.Q; gl.useProgram(P.pr);
+        data = [0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1];
+        gl.bindBuffer(gl.ARRAY_BUFFER, X.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+        for (var a = 0; a < 8; a++) gl.disableVertexAttribArray(a);
+        gl.enableVertexAttribArray(P.A.aC); gl.vertexAttribPointer(P.A.aC, 2, gl.FLOAT, false, 8, 0);
+        gl.uniform1f(P.U.uMode, { dissolve: 0, fluid: 1, mosaic: 2 }[mode]); gl.uniform2f(P.U.uK, cx, cy); n = 6; END = 1.25;
       }
-      gl.bindBuffer(gl.ARRAY_BUFFER, X.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(A.aC); gl.vertexAttribPointer(A.aC, 2, gl.FLOAT, false, 20, 0);
-      gl.enableVertexAttribArray(A.aK); gl.vertexAttribPointer(A.aK, 2, gl.FLOAT, false, 20, 8);
-      gl.enableVertexAttribArray(A.aD); gl.vertexAttribPointer(A.aD, 1, gl.FLOAT, false, 20, 16);
       c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.opacity = 1; c.style.transition = ""; document.body.appendChild(c);
       gl.viewport(0, 0, c.width, c.height);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, X.tA); gl.uniform1i(U.uA, 0);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, X.tB); gl.uniform1i(U.uB, 1);
-      gl.uniform2f(U.uG, cols, rows); gl.uniform2f(U.uV, W, H); gl.uniform1f(U.uDur, .5); gl.uniform4f(U.uCrop, crop[0], crop[1], crop[2], crop[3]);
-      var MOVE = 1.0, END = Math.max(MOVE, maxD + .5) + .04, t0 = performance.now();   // ends when the last tile has landed
-      var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, X.tA); gl.uniform1i(P.U.uA, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, X.tB); gl.uniform1i(P.U.uB, 1);
+      gl.uniform2f(P.U.uV, W, H); gl.uniform4f(P.U.uCrop, crop[0], crop[1], crop[2], crop[3]);
+      var t0 = performance.now(), ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
       (function frame() {
-        var t = (performance.now() - t0) / 1000, m = ease(Math.min(1, t / MOVE)), R = [0, 1, 2, 3].map(function (n) { return S[n] + (D[n] - S[n]) * m; });
+        var t = (performance.now() - t0) / 1000, m = ease(Math.min(1, t / MOVE)), R = [0, 1, 2, 3].map(function (q) { return S[q] + (D[q] - S[q]) * m; });
         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.uniform4f(U.uR, R[0], R[1], R[2], R[3]); gl.uniform1f(U.uT, t); gl.uniform1f(U.uRad, 22 * m); gl.uniform1f(U.uOp, 1);
-        gl.drawArrays(gl.TRIANGLES, 0, data.length / 5);
+        gl.uniform4f(P.U.uR, R[0], R[1], R[2], R[3]); gl.uniform1f(P.U.uT, t); gl.uniform1f(P.U.uRad, 22 * m); gl.uniform1f(P.U.uOp, 1);
+        if (P.U.uP) gl.uniform1f(P.U.uP, Math.min(1, t / 1.15));
+        gl.drawArrays(gl.TRIANGLES, 0, n);
         if (t < END && lb.classList.contains("open")) return requestAnimationFrame(frame);
         done();                                                                 // the real image is in place underneath: hand over
         c.style.transition = "opacity .18s"; c.style.opacity = 0;
