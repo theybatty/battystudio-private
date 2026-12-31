@@ -52,6 +52,14 @@ hint of perspective. Past 90° (`cos < 0`) the back face shows, which samples th
 - `mosaic`: the pixel's position is snapped to a grid (`floor(p / size) * size`) before sampling, so each block shows
   one colour. The block size steps 16 → 8 → 4 → 2 → 1px (`exp2` of a level) while the thumb crossfades to the image:
   real pixelation resolving.
+- `pushdown`: a line `b` eases from the top to the bottom (with a little overshoot). Above it, the full image is drawn
+  shifted up so its bottom edge sits on the line; below it, the thumb is drawn shifted down by the same amount. The thumb
+  is pushed out of the frame by the image, like a pushdown banner. A soft dark band under the line fakes a shadow.
+- `scan`: rows 4px tall. Even rows switch over top to bottom, odd rows bottom to top, so the two images interlace
+  mid-way. Near each switching edge, the row's sample position is nudged sideways by a random amount that changes 30
+  times a second: the glitch.
+- `blinds`: 12 horizontal slats. Each turns over around its middle (same `cos` squeeze as cascade, but vertical), with a
+  delay from the clicked row. Pixels outside the squeezed slat are discarded, so you see through the gaps.
 
 ## 6. Handing over
 
