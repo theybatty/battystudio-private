@@ -225,8 +225,11 @@ shell = open('rm_shell.html').read()
 def _title(f): return re.sub(r'^\d+[ ._-]*', '', os.path.splitext(f)[0])
 REAL_TRACKS = []
 if os.path.isdir('brand/audio'):
-    for f in sorted(x for x in os.listdir('brand/audio') if os.path.isfile('brand/audio/' + x) and x.lower().endswith(('.mp3', '.wav', '.aif', '.aiff', '.m4a'))):
-        slug = re.sub(r'[^a-z0-9]+', '-', _title(f).lower()).strip('-'); dst = os.path.join(OUT, 'assets/audio', slug + '.mp3')
+    # brand/audio/tracks.json picks which masters go on the site, in order, with the title to show; without it, every file goes
+    PICK = json.load(open('brand/audio/tracks.json')) if os.path.exists('brand/audio/tracks.json') else \
+        [{'file': x, 'title': _title(x)} for x in sorted(os.listdir('brand/audio')) if os.path.isfile('brand/audio/' + x) and x.lower().endswith(('.mp3', '.wav', '.aif', '.aiff', '.m4a'))]
+    for t in PICK:
+        f = t['file']; slug = re.sub(r'[^a-z0-9]+', '-', t['title'].lower()).strip('-'); dst = os.path.join(OUT, 'assets/audio', slug + '.mp3')
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         if f.lower().endswith('.mp3'): shutil.copyfile('brand/audio/' + f, dst)
         else:   # converted once, then reused from brand/audio/_cache/ until the master changes
@@ -234,14 +237,14 @@ if os.path.isdir('brand/audio'):
             if not os.path.exists(cache) or os.path.getmtime(cache) < os.path.getmtime('brand/audio/' + f):
                 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', 'brand/audio/' + f, '-codec:a', 'libmp3lame', '-b:a', '192k', cache], check=True)   # ~1.4 MB a minute
             shutil.copyfile(cache, dst)
-        REAL_TRACKS.append({'title': _title(f), 'artist': 'darkcore truth', 'src': 'assets/audio/' + slug + '.mp3'})
+        REAL_TRACKS.append({'title': t['title'], 'src': 'assets/audio/' + slug + '.mp3'})
 TEST_TRACKS = []
 for n, (hz, name) in enumerate(((220, 'test tone a'), (277, 'test tone b'), (330, 'test tone c')), 1):
     out = os.path.join(OUT, 'assets/audio/test-%d.mp3' % n); os.makedirs(os.path.dirname(out), exist_ok=True)
     if shutil.which('ffmpeg'):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=%d:duration=12' % hz, '-af', 'volume=0.15,afade=t=in:d=0.3,afade=t=out:st=11.5:d=0.5',
                         '-ac', '1', '-b:a', '32k', out], check=True)
-        TEST_TRACKS.append({'title': name, 'artist': 'test', 'src': 'assets/audio/test-%d.mp3' % n})
+        TEST_TRACKS.append({'title': name, 'src': 'assets/audio/test-%d.mp3' % n})
 TRACKS_TEST_JS = '/*TRACKS*/' + json.dumps(TEST_TRACKS)
 TRACKS_REAL_JS = '/*TRACKS*/' + json.dumps(REAL_TRACKS)
 assert '/*TRACKS*/[]' in shell
@@ -284,17 +287,18 @@ SCROLL_FX = """<script>
   var ct = document.querySelector(".contact"), A = [221, 213, 233], B = [170, 137, 220];   // #ddd5e9 → #aa89dc
   function paint(p) { document.documentElement.style.setProperty("--page", "rgb(" + A.map(function (a, i) { return Math.round(a + (B[i] - a) * p); }).join(",") + ")"); }
   if (!ct) return;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { paint(1); ct.style.opacity = 1; return; }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { paint(1); ct.style.opacity = 1; ct.classList.add("ct-in"); return; }
   var ease = function (t) { t = Math.max(0, Math.min(1, t)); return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
   function frame() {
     var y = scrollY, k = innerWidth / 1026, phone = innerWidth <= 640;   // k = one design px on this screen
     // the darker purple only once there's a third row of projects to scroll into (grid page); otherwise stay lavender
     var grid = !!document.querySelector("[data-bw-row2]"), rows = Math.ceil(document.querySelectorAll(".bw-tile").length / 3);
     paint(grid && rows >= 3 ? ease(y / (95 * k)) : 0);
-    if (phone) { ct.style.opacity = 1; ct.style.transform = "none"; return; }   // phones: no rise, it's there from the start
+    if (phone) { ct.style.opacity = 1; ct.style.transform = "none"; return; }   // phones: the CTA row animates itself (rm_shell)
     var top = ct.offsetTop + (ct.offsetParent ? ct.offsetParent.offsetTop : 0);   // resting position (transforms don't move offsetTop)
     var p = ease((y + innerHeight - top) / (70 * (phone ? 1 : k)));
     ct.style.opacity = p.toFixed(3);
+    if (p > .96) ct.classList.add("ct-in");                                   // risen: the underline draws in (once)
     ct.style.transform = "translateY(" + (-70 * (phone ? .5 : k) * p).toFixed(1) + "px)";
   }
   addEventListener("scroll", frame, { passive: true });
@@ -340,6 +344,11 @@ if (/debug/.test(location.hash)) (function () {
 })();
 </script>'''
 shell = shell.replace('</body>', DEMO_BAR + '\n' + SCROLL_FX + '\n' + SCROLL_DEBUG + '\n</body>', 1)
+# brand icons from Simple Icons (CC0, simpleicons.org), inlined: <!--ICON:name--> in the shell
+for name in re.findall(r'<!--ICON:([a-z0-9-]+)-->', shell):
+    svg = open('brand/icons/%s.svg' % name).read()
+    svg = re.sub(r'<title>.*?</title>', '', svg).replace('<svg ', '<svg class="ico" aria-hidden="true" focusable="false" fill="currentColor" ', 1)
+    shell = shell.replace('<!--ICON:%s-->' % name, svg)
 # Roanoke lettering as inline SVG (outlined by make_lettering.py from the licensed font, which never ships)
 LET = json.load(open('brand/lettering/lettering.json'))
 for name, m in LET.items():
@@ -423,6 +432,8 @@ put('grid.html', share(GRID2_PAGE).replace('<title>Work grid test</title>', SHAR
 OVERLAY_PAGE = page.replace('<!--ROW2-->', '').replace('gridMode: "page",', 'gridMode: "overlay",', 1).replace('<title>Work strip test</title>', '<title>Work strip test (grid overlay)</title>', 1)
 assert 'gridMode: "overlay"' in OVERLAY_PAGE
 put('work-strip-overlay-test.html', OVERLAY_PAGE.encode())
+# the commit message for this build (I write it in commit-msg.txt); update-site.sh offers it and never copies it into the repo
+if os.path.exists('commit-msg.txt'): shutil.copyfile('commit-msg.txt', os.path.join(OUT, '_commit.txt'))
 print('built', OUT)
 # the recording crops are only a fallback: drop them where the battystudio.xyz originals exist
 for d in ('batty-sound', 'plume'):

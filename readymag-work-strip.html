@@ -62,6 +62,8 @@
   .bw-gl-live .bw-media.bw-gl-on { background: transparent; transform: none; }
   .bw-gl-live .bw-media.bw-gl-on > img, .bw-gl-live .bw-media.bw-gl-on > video { opacity: 0 !important; }
   .bw-gl-live .bw-media.bw-gl-on::after { border-color: transparent; }
+  .bw-gl-fade .bw-media.bw-gl-on > img, .bw-gl-fade .bw-media.bw-gl-on > video { opacity: 1 !important; transition: opacity .26s ease; }
+  .bw-gl-fade .bw-media.bw-gl-on::after { border-color: #000; transition: border-color .26s ease; }
   html { overscroll-behavior-x: none; }   /* a sideways swipe at the strip's end never turns into the browser's "back" */
   /* drag bend: while the strip moves, cards turn on a shallow drum (--by, set per frame); lean (--sk) stays available */
   .bw-media { transform: perspective(calc(var(--k, 1) * 1500px)) rotateY(var(--by, 0deg)) skewX(var(--sk, 0deg)); transform-origin: 50% 100%; }
@@ -72,8 +74,8 @@
     transform: translate3d(var(--px, 0px), 0, 0) scale(calc(var(--s, 1.001) * var(--hv, 1)));
     transition: --hv .9s var(--bw-ease), filter .6s var(--bw-ease);
   }
-  .bw-tile:hover .bw-media > img, .bw-tile:hover .bw-media > video,
-  .bw-tile:focus-visible .bw-media > img { --hv: 1.035; }
+  @media (hover: hover) and (pointer: fine) { .bw-tile:hover .bw-media > img, .bw-tile:hover .bw-media > video { --hv: 1.035; } }
+  .bw-tile:focus-visible .bw-media > img, .bw-tile.bw-pick .bw-media > img { --hv: 1.035; }   /* bw-pick: picked from the project list */
 
   .bw-play {
     position: absolute; left: calc(var(--k, 1) * 12px); bottom: calc(var(--k, 1) * 12px); z-index: 3;
@@ -96,9 +98,10 @@
   .bw-tx { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: inherit; }
 
   /* hover: the dotted underline your Readymag links show (#d285f8, square dots, ~3.5px under the baseline) */
-  .bw-tx { --bw-dot: calc(var(--k, 1) * 1px); background-repeat: no-repeat; background-position: 0 calc(50% + .42em); background-size: 100% calc(var(--k, 1) * 1.15px);   /* dots ~.18em under the baseline, tight like the live links */
+  .bw-tx { --bw-dot: calc(var(--k, 1) * 1px); background-repeat: no-repeat; background-position: 0 calc(50% + .5em); background-size: 100% calc(var(--k, 1) * 1.15px);   /* dots ~.18em under the baseline, tight like the live links */
     background-image: repeating-linear-gradient(90deg, var(--bw-hover-line, #d285f8) 0 var(--bw-dot), transparent var(--bw-dot) calc(var(--bw-dot) * 2)); background-size: 0% calc(var(--k, 1) * 1.15px); }
-  .bw-tx:hover, .bw-tile:focus-visible .bw-tx { background-size: 100% calc(var(--k, 1) * 1.15px); }   /* only on the text, as Readymag */
+  @media (hover: hover) and (pointer: fine) { .bw-tx:hover { background-size: 100% calc(var(--k, 1) * 1.15px); } }
+  .bw-tile:focus-visible .bw-tx { background-size: 100% calc(var(--k, 1) * 1.15px); }   /* only on the text, as Readymag */
   @media (hover: hover) and (pointer: fine) { .bw-label .bw-g { display: none; } }   /* desktop: the balloon cursor says it; touch keeps the glyph */
   .bw-label .bw-g { align-self: center; }
   .bw-m { font-size: calc(11em / 15); flex: 0 0 auto; }   /* 11px next to the 15px title */
@@ -113,9 +116,11 @@
   /* glyph language: filled = leaves the page, outlined = opens over the page */
   .is-case .bw-g { background: var(--bw-ink); color: var(--bw-bg); }
   .is-lb   .bw-g { border: 1px solid var(--bw-ink); }
-  .is-case:hover .bw-g { transform: translateX(3px) rotate(-45deg); }
-  .is-ext:hover .bw-g { transform: translate(1.5px, -1.5px); }   /* already diagonal: it just nudges up-right */
-  .is-lb:hover   .bw-g { transform: rotate(90deg); background: var(--bw-ink); color: var(--bw-bg); }
+  @media (hover: hover) and (pointer: fine) {   /* hover only where there's a real pointer: on touch these stuck and "flipped" */
+    .is-case:hover .bw-g { transform: translateX(3px) rotate(-45deg); }
+    .is-ext:hover .bw-g { transform: translate(1.5px, -1.5px); }   /* already diagonal: it just nudges up-right */
+    .is-lb:hover   .bw-g { transform: rotate(90deg); background: var(--bw-ink); color: var(--bw-bg); }
+  }
   /* (hover underline: see .bw-tx above) */
 
   /* ---- badge: the one "where this goes" signal. OPTIONS.cursor sets how it reacts ----
@@ -178,25 +183,27 @@
   /* measured from the live widgets: icon 77x76 at x940.3 y55.6 (5.4 over the strip's top, 8.7 in from the tile's right),
      "featured" 13px weight 438 #ddd5e9, arrow 11px, sitting ~5px below the shape's centre (under its highlight) */
   .bw-feat {
-    position: absolute; top: calc(var(--k, 1) * -5.4px); right: calc(var(--k, 1) * 8.7px);
-    width: max(66px, calc(var(--k, 1) * 77px)); height: max(65px, calc(var(--k, 1) * 76px));
-    display: flex; align-items: center; justify-content: center; gap: .25em; padding-top: calc(var(--k, 1) * 10px);
-    font-family: var(--bw-font); font-weight: 438; font-size: max(11px, calc(var(--k, 1) * 13px)); line-height: 1; white-space: nowrap;
+    position: absolute; top: calc(var(--k, 1) * -1.4px - 2px); right: calc(var(--k, 1) * 8.7px);   /* low enough that the strip's top line never shows through the highlight */
+    /* at rest it IS the hover balloon: same box, type, weight and arrow (sizes from the cursor code, same fallbacks) */
+    width: var(--bw-cur, clamp(72px, calc(var(--k, 1) * 72px), 126px)); height: var(--bw-cur, clamp(72px, calc(var(--k, 1) * 72px), 126px));
+    display: flex; align-items: center; justify-content: center; gap: .3em; text-align: center;
+    font-family: var(--bw-font); font-weight: 400; font-size: var(--bw-cur-fs, max(11px, calc(var(--k, 1) * 10.5px))); line-height: 1; white-space: nowrap;
     background: #000; color: var(--bw-balloon-ink); -webkit-font-smoothing: antialiased;
     -webkit-mask: var(--bw-balloon) center / 100% 100% no-repeat; mask: var(--bw-balloon) center / 100% 100% no-repeat;
     opacity: 0; transition: opacity .3s, scale .45s var(--bw-ease);
   }
-  .bw-feat .bw-i { width: .8em; height: .8em; translate: 0 var(--bw-glyph-drop, .08em); }   /* the live arrow is 11px next to 13px text */
+  .bw-feat .bw-i { width: .85em; height: .85em; translate: 0 var(--bw-glyph-drop, .1em); }   /* = .bw-cursor .bw-i */
   /* Readymag load animation, copied step for step: delay .7s · .8s ease-out fade in + move 3 right / 10 down ·
      then .5s ease-both steps of scale 90% / 100% (two pulses) */
-  .bw-work.bw-feat-in .bw-feat { opacity: 1; scale: var(--bw-feat-rest, .935); animation: bw-feat-in 2.8s linear backwards; }   /* rests at the hover balloon's size (72/77) */   /* starts after the nudge (see featIn) */
+  .bw-work.bw-feat-in .bw-feat { opacity: 1; animation: bw-feat-in 2.8s linear backwards; }
+  /* load-in: Readymag's timing and its 77px size (1.07 x the 72px balloon), two pulses to 90%, then it settles down to exactly the hover balloon */
   @keyframes bw-feat-in {
-    0%      { opacity: 0; translate: calc(var(--k, 1) * -3px) calc(var(--k, 1) * -10px); scale: 1; animation-timing-function: ease-out; }
-    28.571% { opacity: 1; translate: 0 0; scale: 1;   animation-timing-function: ease-in-out; }
-    46.429% { scale: .9;  animation-timing-function: ease-in-out; }
-    64.286% { scale: 1;   animation-timing-function: ease-in-out; }
-    82.143% { scale: .9;  animation-timing-function: ease-in-out; }
-    100%    { opacity: 1; translate: 0 0; scale: var(--bw-feat-rest, .935); }
+    0%      { opacity: 0; translate: calc(var(--k, 1) * -3px) calc(var(--k, 1) * -10px); scale: 1.07; animation-timing-function: ease-out; }
+    28.571% { opacity: 1; translate: 0 0; scale: 1.07; animation-timing-function: ease-in-out; }
+    46.429% { scale: .963; animation-timing-function: ease-in-out; }
+    64.286% { scale: 1.07; animation-timing-function: ease-in-out; }
+    82.143% { scale: .963; animation-timing-function: ease-in-out; }
+    100%    { opacity: 1; translate: 0 0; scale: 1; }
   }
   .bw-featf { transition: opacity .7s ease .25s; }                       /* comes back slowly, after a beat, once the cursor leaves */
   html.bw-cur-on .bw-featf { opacity: 0; transition: opacity .2s; }        /* steps aside quickly */                     /* the cursor balloon takes over while you hover a tile */
@@ -237,6 +244,9 @@
   /* the drag cue sits centred on the divider between the last whole tile and the peeking one, so the line runs through its gap */
   .bw-arrow.next { width: max(48px, calc(var(--k, 1) * 50px)); right: auto; left: var(--bw-seam, auto); translate: -50% -50%; }
   .bw-arrow .bw-dragi { width: 100%; height: auto; overflow: visible; }
+  /* "DRAG": the one UI word in caps, tracked out wide; it sits left of the arrows so it never straddles the tile divider */
+  .bw-dl { position: absolute; right: 100%; top: 50%; translate: 0 -50%; margin-right: calc(var(--k, 1) * 4px); line-height: 1;
+    font-family: var(--bw-font); font-size: max(10px, calc(var(--k, 1) * 7.5px + 1px)); font-weight: 500; letter-spacing: .34em; text-transform: uppercase; white-space: nowrap; }
   .bw-dragi path { stroke: currentColor; stroke-width: var(--bw-line); vector-effect: non-scaling-stroke; stroke-linecap: square; stroke-linejoin: miter; transition: transform .45s var(--bw-ease); }
   .bw-arrow.next:hover .bw-dragi .l { transform: translateX(-2px); } .bw-arrow.next:hover .bw-dragi .r { transform: translateX(2px); }
   .bw-arrow:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 50%; }
@@ -262,13 +272,15 @@
     .bw-badge { display: none; }   /* touch: no balloon on every tile (it sat on top of the bat); plume keeps its "featured" */
     /* touch targets: 44px (Apple's minimum), 12px clear of the frame; the drawn ring stays 32px inside */
     .bw-play { width: 44px; height: 44px; padding: 6px; left: 6px; bottom: 6px; }
-    .bw-arrow.next { width: 52px; height: 44px; }
+    .bw-arrow.next { width: 64px; height: 48px; }
+    .bw-dl { font-size: 11px; margin-right: 2px; }
   }
   /* phones: labels at a readable size with room around them, and the rule under them as heavy as the tile frames */
   @media (max-width: 639px) {
-    .bw-label { font-size: 15px; line-height: 20px; padding: 10px 16px 0 .8em; align-items: center; gap: 8px; }
+    .bw-label { font-size: 16px; line-height: 20px; font-weight: 438; padding: 0 16px; align-items: center; justify-content: flex-start; gap: 8px; }   /* left, like the bio and the CTA; centred between the frame and the rule */
     .bw-m { display: none; }                                      /* the bracketed meta: not on phones */
     .bw-label .bw-g { width: 20px; height: 20px; font-size: 13px; }    /* tap-sized cue, centred on the title */
+    .bw-label .bw-g .bw-i { width: 12px; height: 12px; }               /* whole pixels: the + and arrow sit dead centre */
     .bw-float .bw-ov { translate: 0 14px; }                       /* the bat overhangs less, clear of the logo */
     .bw-work { --bw-line: 1.5px; }
   }
@@ -282,6 +294,9 @@
     overscroll-behavior: contain;
   }
   .bw-lb.open { opacity: 1; visibility: visible; transition: opacity .45s var(--bw-ease); }
+  /* cascade entrance: the real image waits underneath while the WebGL tiles fly in, then takes over */
+  .bw-lb.bw-fx .bw-lb-fig img { opacity: 0; animation: none; }
+  .bw-lbfx { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2147483002; pointer-events: none; }
   .bw-lb-top, .bw-lb-bot {
     display: flex; align-items: baseline; justify-content: space-between; gap: 1em;
     padding: 16px 22px; font-size: clamp(15px, 1.4vw, 24px); letter-spacing: -.01em;
@@ -417,6 +432,7 @@
     textScale: 1,          // multiply all strip text sizes (e.g. 0.9 = 10% smaller)
     // motion (needs GSAP on the page; without it everything still works, just without these)
     intro: "deal",         // strip load-in, one tile at a time: "deal" | "focus" | "none"
+    lbFx: "cascade",       // lightbox entrance from a tile: "cascade" (WebGL: the thumb breaks into tiles that flip over to the full image) | "" (plain fade)
     webgl: false,          // WebGL planes: cards bend while the strip or page moves (flat and identical at rest)
     glMotion: "ribbon-in-curve-drag",   // how they bend: "ribbon-in-curve-drag" (ribbon on load-in, then curve when dragged) | "curve" (drum) | "ribbon" (film edges curl) | "flex" (each card on its own spring)
     dragCue: true,         // (unused now: the <-> sits on the right of the strip, where the arrow was)
@@ -549,7 +565,7 @@
     floats.forEach(function (f) { root.appendChild(f.el); });
 
     {
-      prevBtn = mkArrow("prev", ICON.navL, -1); nextBtn = mkArrow("next", ICON.drag, 1);   // prev stays hidden: the <-> on the right is the only control
+      prevBtn = mkArrow("prev", ICON.navL, -1); nextBtn = mkArrow("next", '<span class="bw-dl" aria-hidden="true">drag</span>' + ICON.drag, 1);   // prev stays hidden: the <-> on the right is the only control
       track.addEventListener("scroll", function () { syncArrows(); placeFloats(); onScrollIdle(); }, { passive: true });
       // Desktop: the strip isn't a native sideways scroller (overflow-x: hidden, class bw-wheel), so two-finger up/down flicks
       // are never caught by it and the page scrolls natively, first flick. Only clearly sideways trackpad / shift-wheel gestures
@@ -838,12 +854,16 @@
   function glWake() {
     if (!GL) return; GL.wakeT = Date.now(); if (GL.live) return;
     GL.cards.forEach(function (cd) { cd.px = cd.py = null; cd.buf = []; cd.hz = cd.hovT * GL_ZOOM; });   // pick up from where the DOM is
+    clearTimeout(GL.fadeT); root.classList.remove("bw-gl-fade");
     GL.live = true; GL.dirty = true; root.classList.add("bw-gl-live");
   }
   function glSleepIfStill() {
     if (!GL.introDone || root.classList.contains("is-dragging") || gliding || Date.now() - GL.wakeT < 350) return;
     for (var i = 0; i < GL.cards.length; i++) { var cd = GL.cards[i]; if (Math.abs(cd.sx) > 0.001 || Math.abs(cd.sy) > 0.001 || Math.abs(cd.hz - cd.hovT * GL_ZOOM) > 0.0005) return; }
-    GL.live = false; root.classList.remove("bw-gl-live");
+    // hand back to the real images with a short cross-fade: the canvas and the <img> can differ by a pixel (the canvas
+    // renders at up to 2x, phones are 3x), and a hard swap showed as a little "flip" when a swipe settled
+    GL.live = false; root.classList.add("bw-gl-fade");
+    clearTimeout(GL.fadeT); GL.fadeT = setTimeout(function () { if (!GL.live) root.classList.remove("bw-gl-live", "bw-gl-fade"); }, 280);
   }
   function addCard(t, i) {
     var gl = GL.gl, media = t.querySelector(".bw-media"), src = media && media.querySelector(".bw-media > img, .bw-media > video"); if (!src) return;
@@ -984,11 +1004,13 @@
     });
   }
   // load sequence: tiles deal in -> "featured" drops in + pulses (look here first) -> the visitor pauses -> the strip nudges
+  // the page's load-in, in order: tiles deal (0-1.2s) -> logo inks in (0.9s) -> bio lines rise (1.6s) -> "featured" drops in (~2.8s) -> nudge when idle
+  var FEAT_DELAY = 1600;                                             // ms after the deal lands, so the logo and bio get their moment first
   var FEAT_MS = 2800;                                                // length of the featured animation (CSS bw-feat-in)
   var NUDGE_IDLE = 2500;                                             // ms of no mouse / scroll / keys before the nudge plays
   function introDone() {
     releaseVideos(); if (GL) GL.introDone = true;
-    setTimeout(function () { root.classList.add("bw-feat-in"); }, 150);
+    setTimeout(function () { root.classList.add("bw-feat-in"); }, FEAT_DELAY);
     if (!OPTIONS.dragHint || reduce || touched || root.getAttribute("data-layout") !== "rail" || maxScroll() < 4) return;
     // wait for featured to finish, then for the visitor to go still; any activity restarts the wait. Plays once at most.
     var idleT = 0, done = false, evs = ["pointermove", "scroll", "wheel", "keydown", "touchstart"];
@@ -1001,7 +1023,7 @@
         onComplete: function () { gliding = false; glide = null; } });
     }
     setTimeout(function () { if (touched) return; evs.forEach(function (ev) { addEventListener(ev, arm, { capture: true, passive: true }); }); arm(); },
-      150 + (document.querySelector(".bw-feat") ? FEAT_MS : 0));
+      FEAT_DELAY + (document.querySelector(".bw-feat") ? FEAT_MS : 0));
   }
   function whenGsap(cb) {
     var n = 0; (function wait() { if (window.gsap) return cb(window.gsap); if (++n < 40) setTimeout(wait, 75); })();   // up to 3s
@@ -1179,7 +1201,7 @@
     c = document.createElement("div"); c.className = "bw-cursor"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
     function size() { var k = pageScale(), cur = Math.round(Math.max(72, Math.min(126, 72 * k)));
       c.style.setProperty("--bw-cur", cur + "px"); c.style.setProperty("--bw-cur-fs", Math.max(11, 10.5 * k).toFixed(1) + "px");
-      document.documentElement.style.setProperty("--bw-feat-rest", (cur / Math.max(66, 77 * k)).toFixed(3)); }   // featured settles to exactly this size
+      var ds = document.documentElement.style; ds.setProperty("--bw-cur", cur + "px"); ds.setProperty("--bw-cur-fs", Math.max(11, 10.5 * k).toFixed(1) + "px"); }   // featured reads the same sizes
     size(); window.addEventListener("resize", size);
     var x = 0, y = 0, cx = 0, cy = 0, raf = 0;
     function loop() { cx += (x - cx) * .22; cy += (y - cy) * .22; c.style.translate = cx + "px " + cy + "px"; raf = requestAnimationFrame(loop); }
@@ -1244,11 +1266,17 @@
     e.preventDefault(); e.stopPropagation();
   }, true);
 
-  function open(slug) {
+  function open(slug, from) {
     var p = BY[slug]; if (!p || !p.images || !p.images.length) return;
     cur = p; idx = 0; lastFocus = document.activeElement;
     $(".bw-lb-title").innerHTML = p.title + (p.meta ? " <small>(" + p.meta + ")</small>" : "");
-    render(); lb.classList.add("open"); lb.setAttribute("aria-hidden", "false");
+    var fx = from && OPTIONS.lbFx === "cascade" && !reduce && !isVid(norm(p.images[0]).src);
+    function show() { lb.classList.add("open"); lb.setAttribute("aria-hidden", "false"); }
+    render();
+    if (fx) {                                     // the lightbox opens the moment the tiles are ready to fly (the tile stays in view until then)
+      lb.classList.add("bw-fx");
+      cascade(from, norm(p.images[0]).src, show, function () { var im = $(".bw-lb-fig img"); if (im) im.style.animation = "none"; lb.classList.remove("bw-fx"); show(); });
+    } else show();
     setTimeout(function () { $(".bw-lb-close").focus({ preventScroll: true }); }, 30);
   }
   function close() {
@@ -1269,6 +1297,97 @@
     if (many) { var nx = norm(cur.images[(idx + 1) % cur.images.length]); if (!isVid(nx.src)) (new Image()).src = nx.src; }
   }
 
+  /* ---------- lightbox entrance: "cascade" ----------
+     The clicked thumbnail is cut into a grid of tiles. The grid grows from the tile's spot to where the lightbox image sits,
+     and each tile flips over (thumb on the front, full image on the back), rippling out from the click with a little
+     randomness. Then the real <img> takes over and the canvas fades away. Any failure (no WebGL, image not readable) = the
+     normal fade-in, untouched. */
+  var FX = null;
+  function fxInit() {
+    if (FX) return FX;
+    var c = document.createElement("canvas"); c.className = "bw-lbfx"; c.setAttribute("aria-hidden", "true");
+    var gl = c.getContext("webgl", { premultipliedAlpha: true, alpha: true, antialias: true }); if (!gl) return (FX = false);
+    var vs = "attribute vec2 aC; attribute vec2 aK; attribute float aD;" +
+      "uniform vec2 uG; uniform vec4 uR; uniform vec2 uV; uniform float uT; uniform float uDur;" +
+      "varying vec2 vA; varying vec2 vB; varying float vS; varying float vSh; varying vec2 vP;" +
+      "void main(){ vec2 cs=uR.zw/uG; vec2 o=uR.xy+aK*cs; float p=clamp((uT-aD)/uDur,0.,1.); p=p*p*(3.-2.*p);" +
+      " float a=p*3.14159265; float c=cos(a); float l=sin(a);" +
+      " vec2 q=vec2(.5+(aC.x-.5)*c, .5+(aC.y-.5)*(1.+.35*l*(aC.x-.5)*sign(c+1e-4)));" +   // flip about the tile's vertical axis, a hint of perspective
+      " q=.5+(q-.5)*(1.+.12*l);" +                                                         // lifts a little mid-flip
+      " vec2 pos=o+q*cs; vP=pos;" +
+      " vA=(aK+aC)/uG; vB=(aK+vec2(1.-aC.x,aC.y))/uG; vS=step(c,0.); vSh=l;" +
+      " gl_Position=vec4(pos.x/uV.x*2.-1., 1.-pos.y/uV.y*2., 0., 1.); }";
+    var fs = "precision highp float; uniform sampler2D uA; uniform sampler2D uB; uniform vec4 uCrop; uniform vec4 uR; uniform float uRad; uniform float uOp;" +
+      "varying vec2 vA; varying vec2 vB; varying float vS; varying float vSh; varying vec2 vP;" +
+      "void main(){ vec2 d=max(abs(vP-(uR.xy+uR.zw*.5))-(uR.zw*.5-uRad),0.); if(length(d)>uRad+.5) discard;" +   // rounded corners grow toward the lightbox's 22px
+      " vec4 col = vS<.5 ? texture2D(uA, uCrop.xy+vA*uCrop.zw) : texture2D(uB, vB);" +
+      " col.rgb*=1.-.38*vSh; gl_FragColor=col*uOp; }";
+    function sh(t, src) { var o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+    try {
+      var pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); gl.useProgram(pr);   // uR is in both shaders: same precision (highp) or it won't link
+    } catch (err) { console.warn("[bw-lbfx]", err); return (FX = false); }
+    var U = {}; ["uG", "uR", "uV", "uT", "uDur", "uA", "uB", "uCrop", "uRad", "uOp"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    var A = { aC: gl.getAttribLocation(pr, "aC"), aK: gl.getAttribLocation(pr, "aK"), aD: gl.getAttribLocation(pr, "aD") };
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    return (FX = { c: c, gl: gl, U: U, A: A, buf: gl.createBuffer(), tA: gl.createTexture(), tB: gl.createTexture() });
+  }
+  function fxTex(gl, t, img, nearest) {
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);       // throws if the image isn't readable (file://, other host)
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (w) { gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); });
+    var f = nearest ? gl.NEAREST : gl.LINEAR;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+  }
+  function cascade(from, src, start, done) {
+    var media = from.tile.querySelector(".bw-media"), thumb = media && media.querySelector("img");
+    var X = fxInit(); if (!X || !thumb || !thumb.naturalWidth) return done();
+    var full = new Image(), started = false, giveUp = setTimeout(function () { if (!started) { started = true; done(); } }, 900);   // slow network: no effect
+    full.onload = function () { if (started) return; started = true; clearTimeout(giveUp); run(); };
+    full.onerror = function () { if (!started) { started = true; clearTimeout(giveUp); done(); } };
+    full.src = src;
+    function run() {
+      var gl = X.gl, c = X.c, U = X.U, A = X.A, dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+      var pixel = from.tile.classList.contains("is-pixel");
+      try { fxTex(gl, X.tA, thumb, pixel); fxTex(gl, X.tB, full, pixel); } catch (err) { console.warn("[bw-lbfx] image not readable, plain fade", err); return done(); }
+      start();
+      // where it starts (the tile) and where it lands (the lightbox <img>, contain-fitted, never upscaled)
+      var s = media.getBoundingClientRect(), fig = $(".bw-lb-fig").getBoundingClientRect();
+      var k = Math.min(1, fig.width / full.naturalWidth, fig.height / full.naturalHeight), dw = full.naturalWidth * k, dh = full.naturalHeight * k;
+      var S = [s.left, s.top, s.width, s.height], D = [fig.left + (fig.width - dw) / 2, fig.top + (fig.height - dh) / 2, dw, dh];
+      // the thumb is cover-cropped in its tile: sample the same crop
+      var ra = s.width / s.height, ri = thumb.naturalWidth / thumb.naturalHeight, crop = ri > ra ? [(1 - ra / ri) / 2, 0, ra / ri, 1] : [0, (1 - ri / ra) / 2, 1, ri / ra];
+      // grid: square-ish tiles on the landing shape; delays ripple out from the click
+      var cols = W < 640 ? 9 : 14, rows = Math.max(4, Math.round(cols * dh / dw));
+      var cx = (from.x - s.left) / s.width, cy = (from.y - s.top) / s.height, data = [], maxD = 0;
+      for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
+        var dx = (i + .5) / cols - cx, dy = ((j + .5) / rows - cy) * (dh / dw), dl = .1 + Math.sqrt(dx * dx + dy * dy) * .55 + Math.random() * .14; maxD = Math.max(maxD, dl);
+        [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]].forEach(function (q) { data.push(q[0], q[1], i, j, dl); });
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, X.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(A.aC); gl.vertexAttribPointer(A.aC, 2, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(A.aK); gl.vertexAttribPointer(A.aK, 2, gl.FLOAT, false, 20, 8);
+      gl.enableVertexAttribArray(A.aD); gl.vertexAttribPointer(A.aD, 1, gl.FLOAT, false, 20, 16);
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.opacity = 1; c.style.transition = ""; document.body.appendChild(c);
+      gl.viewport(0, 0, c.width, c.height);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, X.tA); gl.uniform1i(U.uA, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, X.tB); gl.uniform1i(U.uB, 1);
+      gl.uniform2f(U.uG, cols, rows); gl.uniform2f(U.uV, W, H); gl.uniform1f(U.uDur, .5); gl.uniform4f(U.uCrop, crop[0], crop[1], crop[2], crop[3]);
+      var MOVE = 1.0, END = Math.max(MOVE, maxD + .5) + .04, t0 = performance.now();   // ends when the last tile has landed
+      var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+      (function frame() {
+        var t = (performance.now() - t0) / 1000, m = ease(Math.min(1, t / MOVE)), R = [0, 1, 2, 3].map(function (n) { return S[n] + (D[n] - S[n]) * m; });
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform4f(U.uR, R[0], R[1], R[2], R[3]); gl.uniform1f(U.uT, t); gl.uniform1f(U.uRad, 22 * m); gl.uniform1f(U.uOp, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, data.length / 5);
+        if (t < END && lb.classList.contains("open")) return requestAnimationFrame(frame);
+        done();                                                                 // the real image is in place underneath: hand over
+        c.style.transition = "opacity .18s"; c.style.opacity = 0;
+        setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, 220);
+      })();
+    }
+  }
+
   /* ---------- routing: any link on the page to "#lb-slug" opens that lightbox ---------- */
   if (!window.__bwLbBound) {
     window.__bwLbBound = true;
@@ -1279,7 +1398,7 @@
       if (tile && dragged) { e.preventDefault(); e.stopPropagation(); return; }
       if (!a) return;
       var slug = a.getAttribute("href").split("#lb-")[1];
-      if (BY[slug]) { e.preventDefault(); e.stopPropagation(); open(slug); }
+      if (BY[slug]) { e.preventDefault(); e.stopPropagation(); open(slug, tile ? { tile: tile, x: e.clientX, y: e.clientY } : null); }
     }, true);
     var fromHash = function () {
       var m = location.hash.match(/^#lb-(.+)$/);
@@ -1288,6 +1407,12 @@
     window.addEventListener("hashchange", fromHash); fromHash();
   }
   window.bwLightbox = { open: open, close: close };
+  var warmed = {};
+  document.addEventListener("pointerover", function (e) {
+    var t = e.target.closest && e.target.closest(".bw-tile.is-lb"), sl = t && t.getAttribute("data-slug"), p = sl && BY[sl];
+    if (!p || warmed[sl] || !p.images || !p.images.length) return; warmed[sl] = 1;
+    var f = norm(p.images[0]).src; if (!isVid(f)) (new Image()).src = f;
+  }, { passive: true });
   window.bwSetLayout = function (m) {
     if (OPTIONS.gridMode === "page") { if (m !== OPTIONS.layout) location.href = m === "grid" ? OPTIONS.gridPage : OPTIONS.scrollPage; return; }
     if (OPTIONS.gridMode === "overlay") { if (m === "grid") openIndex(); else closeIndex(); return; }

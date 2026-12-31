@@ -21,13 +21,25 @@ a{color:inherit;text-decoration:none}
 .sub{font-size:calc(var(--u) * 13);line-height:calc(var(--u) * 24);white-space:nowrap}
 .sub sup{font-size:.833em;line-height:0}
 .p1{font-weight:438}
+/* "my work": the count at rest; hover (or tab to it) drops every project down over the strip, in the nav's sub style */
+.wk{z-index:130}
+.wk-b{font:inherit;font-size:calc(var(--u) * 20);line-height:calc(var(--u) * 20);letter-spacing:calc(var(--u) * -1);font-weight:315;color:inherit;background:none;border:0;padding:0 0 calc(var(--u) * 6);cursor:default}
+.wk-u{text-decoration:underline;text-underline-offset:calc(var(--u) * 6);text-decoration-thickness:max(1px,var(--u))}   /* = "my music": both top-level items underlined */
+.wk-b sup{font-size:.5em;letter-spacing:0;vertical-align:.8em;line-height:0;margin-left:.1em}
+.wk-l{display:flex;flex-direction:column;align-items:flex-start;width:max-content;margin-left:calc(var(--u) * 6);padding:calc(var(--u) * 4) calc(var(--u) * 12) calc(var(--u) * 8) calc(var(--u) * 8);
+  background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:calc(var(--u) * 8);
+  opacity:0;visibility:hidden;translate:0 calc(var(--u) * -4);transition:opacity .25s,translate .35s cubic-bezier(.2,.7,.2,1),visibility 0s .35s}
+.wk:hover .wk-l,.wk:focus-within .wk-l{opacity:1;visibility:visible;translate:0 0;transition:opacity .25s,translate .35s cubic-bezier(.2,.7,.2,1)}
+.wk-l sup{font-size:.833em;line-height:0}
 .p2{font-weight:275;color:#2c2c2c;text-decoration:line-through;text-decoration-thickness:max(1px,var(--u))}
 .p2 sup{text-decoration:inherit;text-decoration-line:line-through;text-decoration-thickness:max(1px,var(--u))}
 .mm{text-align:right}
 .mm a{text-decoration:underline;text-underline-offset:calc(var(--u) * 6);text-decoration-thickness:max(1px,var(--u))}
 .bio{font-size:calc(var(--u) * 28);line-height:calc(var(--u) * 32);letter-spacing:calc(var(--u) * -1);font-weight:350}             /* "Large" */
 .contact{font-size:calc(var(--u) * 21);line-height:calc(var(--u) * 27);letter-spacing:calc(var(--u) * -.3);font-weight:400;text-align:right;opacity:0;will-change:transform,opacity}   /* "Medium" */
-.contact a{text-decoration:underline;text-underline-offset:calc(var(--u) * 5);text-decoration-thickness:max(1px,var(--u))}
+.contact a{text-decoration:none;background:linear-gradient(currentColor,currentColor) no-repeat 0 100%/0% max(1px,var(--u));transition:background-size .7s cubic-bezier(.6,0,.2,1) .15s}
+.contact.ct-in a{background-size:100% max(1px,var(--u))}   /* the CTA's underline draws itself in, left to right */
+.ft-home{display:none}
 .logo{display:flex;justify-content:center;align-items:center;height:calc(var(--u) * 52)}
 /* Roanoke lettering is outlined to SVG at build time (make_lettering.py): no font file or Adobe kit needed on the page.
    The real words sit in .vh for screen readers and search; the SVG is aria-hidden. Sizes in design px from lettering.json */
@@ -45,7 +57,7 @@ a{color:inherit;text-decoration:none}
 .lk{font-size:calc(var(--u) * 14);line-height:1.21;text-transform:lowercase;white-space:nowrap;font-weight:482;width:auto!important}
 .star{font-size:calc(var(--u) * 23);line-height:1.21;font-weight:482;width:auto!important}
 /* link hover: Readymag's dotted underline (#d285f8, square dots ~1 design px, 1.15 thick) */
-.sub a,.lk{background-repeat:no-repeat;background-position:0 calc(100% - .11em);background-size:0% calc(var(--u) * 1.15);
+.sub a,.lk{background-repeat:no-repeat;background-position:0 calc(100% - .03em);background-size:0% calc(var(--u) * 1.15);
   background-image:repeating-linear-gradient(90deg,#d285f8 0 var(--u),transparent var(--u) calc(var(--u) * 2))}
 .sub a:hover,.lk:hover,.sub a:focus-visible,.lk:focus-visible{background-size:100% calc(var(--u) * 1.15)}
 /* phone header + menu: hidden on desktop */
@@ -60,15 +72,31 @@ a{color:inherit;text-decoration:none}
   .nav,.sub,.logo,.ltr,.rule{display:none}
   .strip{margin:0 0 16px}
   .bio{font-size:22px;line-height:26px;letter-spacing:-.5px;margin-top:20px}
-  .contact{font-size:16px;line-height:22px;margin-top:44px;opacity:1}   /* clearly a step below the bio, with room above it */
-  .copy{font-size:17px;line-height:24px;margin-top:40px;white-space:normal}.lk,.star{display:inline-block;margin:8px 0 0 16px;font-size:13px}.star{display:none}
+  /* CTA: its own row under a rule: the question small on the left, "get in touch" big on the right */
+  .contact{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:44px 0 0!important;padding:16px 16px 0;border-top:1.5px solid var(--ink);
+    font-size:17px;line-height:22px;letter-spacing:-.2px;font-weight:400;text-align:left;opacity:1}
+  .ct-q{text-transform:lowercase}.ct-x{display:none}
+  .contact a{font-size:24px;line-height:28px;letter-spacing:-.5px;font-weight:400;text-transform:lowercase;padding-bottom:3px}   /* 17 / 24: one clear step, not a jump */
+  .contact .ct-q,.contact a{opacity:0;transform:translateY(14px);transition:opacity .6s,transform .8s cubic-bezier(.2,.7,.2,1),background-size .7s cubic-bezier(.6,0,.2,1) .7s}
+  .contact a{transition-delay:.12s,.12s,.7s}
+  .contact.ct-in .ct-q,.contact.ct-in a{opacity:1;transform:none}
+  /* footer as on battystudio.xyz/plume (320-wide phone page): links 14 in a two-column grid, centred; the line 18 */
+  .ft{display:grid;grid-template-columns:1fr 1fr;justify-items:center;row-gap:calc(var(--p) * 31);margin:56px 0 0;padding:calc(var(--p) * 40) 16px 0;border-top:1.5px solid var(--ink)}
+  .ft .w{margin:0}
+  .ft .rule,.ft .star{display:none}
+  .ft .lk{display:block;font-size:calc(var(--p) * 14);line-height:calc(var(--p) * 18);font-weight:400}
+  .ft-home{display:block!important;order:1;text-decoration:underline;text-underline-offset:calc(var(--p) * 4);text-decoration-thickness:1px}
+  .ft .lk[href*="dribbble"]{order:2}.ft .lk[href*="soundcloud"]{order:3}.ft .lk[href*="subvert"]{order:4}
+  .ft .copy{order:5;grid-column:1/-1;margin-top:calc(var(--p) * 9);font-size:calc(var(--p) * 18);line-height:calc(var(--p) * 24);letter-spacing:-.3px;font-weight:400;white-space:nowrap;text-align:center}
+  .ft .copy .lt{width:calc(var(--p) * 82.8)!important;height:calc(var(--p) * 26.1)!important;vertical-align:calc(var(--p) * -10.2)!important}
+  .ft::after{content:"**";order:6;grid-column:1/-1;margin-top:calc(var(--p) * -28);font-size:calc(var(--p) * 13);letter-spacing:.2em;line-height:1}
   .mh{display:flex;position:fixed;z-index:1001;left:0;right:0;top:0;height:calc(var(--p) * 54);align-items:center;justify-content:center;pointer-events:none;will-change:transform}
   .mh-logo{display:block;margin-top:calc(var(--p) * 2);animation:mh-in .2s ease-in-out backwards}
   @keyframes mh-in{from{opacity:0;transform:translateY(calc(var(--p) * -10))}}
   .mh-logo .lt{display:block;width:calc(var(--p) * 103.45)!important;height:calc(var(--p) * 45.15)!important;vertical-align:0!important}
   /* menu button: the scroll/grid switch's pill (same size, stroke, fill), so it reads over photos too; 44px tap target */
   .mh-btn{position:absolute;right:8px;top:50%;translate:0 -50%;height:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;display:grid;place-items:center}
-  .mh-btn span{display:block;padding:2px .75em 0;height:26px;line-height:22px;font-size:13px;letter-spacing:.01em;background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px}
+  .mh-btn span{display:block;padding:3px .75em 0;height:28px;line-height:23px;font-size:14px;font-weight:438;letter-spacing:.01em;background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px}
   .mh-btn:focus-visible{outline:none}.mh-btn:focus-visible span{outline:2px solid var(--ink);outline-offset:2px}
   .mp{display:flex;flex-direction:column;position:fixed;inset:0;z-index:1000;background:var(--page);padding:calc(var(--p) * 64) 16px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;
     opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
@@ -77,72 +105,92 @@ a{color:inherit;text-decoration:none}
   .menu-open .mp-grp,.menu-open .mp-cta,.menu-open .mp-soc{opacity:1;transform:none}
   .menu-open .mp > :nth-child(2){transition-delay:.05s}.menu-open .mp > :nth-child(3){transition-delay:.1s}.menu-open .mp > :nth-child(4){transition-delay:.15s}
   .menu-open .mh{transform:none!important}                      /* the logo stays put while the menu is open */
-  .mp-k{font-size:13px;line-height:20px;margin:0 0 10px;font-weight:438}
+  .mp-k{font-size:15px;line-height:20px;margin:0 0 10px;font-weight:438}
   .mp a{display:block;width:max-content}
   .mp-big a{font-size:30px;line-height:46px;letter-spacing:-1px;font-weight:315}
-  .mp-big sup{font-size:.43em;letter-spacing:0;vertical-align:1.25em;line-height:0;margin-left:.08em}
+  .mp-big sup{font-size:.36em;letter-spacing:0;vertical-align:1.5em;line-height:0;margin-left:.08em}
   .mp-grp{margin-bottom:34px}
-  .mp .ext{width:.42em;height:.42em;margin-left:.14em;vertical-align:.55em;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:square}
+  .mp .ext{width:.5em;height:.5em;margin-left:.14em;vertical-align:.45em;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:square}
   .mp-soc .ext{width:.55em;height:.55em;vertical-align:.35em;stroke-width:1.2}
-  .mp-cta{margin:auto 0 0;padding-top:16px;font-size:21px;line-height:27px;letter-spacing:-.3px}
-  .mp-cta a{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
-  .mp-soc{display:flex;gap:22px;margin-top:14px;font-size:13px;font-weight:482;text-transform:lowercase}
-  .mp-soc a{padding:12px 0}
+  .mp-cta{margin:auto 0 0;padding-top:16px}
+  .mp-cta .mp-k{margin-bottom:4px}
+  .mp-cta a{font-size:30px;line-height:46px;letter-spacing:-1px;font-weight:315}   /* a link like the others */
+  .mp-soc{display:flex;align-items:center;gap:22px;margin-top:14px;font-size:13px;font-weight:482;text-transform:lowercase}
+  .mp-soc a{display:flex;align-items:center;min-height:44px;min-width:24px}
+  .mp-soc .ico{width:22px;height:22px;display:block}
   html.menu-open,html.menu-open body{overflow:hidden}
 }
 @media (max-width:640px) and (prefers-reduced-motion:reduce){.mh-logo{animation:none}.mp,.mp-grp,.mp-cta,.mp-soc{transition:none}}
 
 /* ---- desktop extras: local times on the IT GLA FL mark, the time beside "Get in touch!", the mini player ---- */
-.tz{position:absolute;margin:0;pointer-events:none;opacity:0;transition:opacity .3s}
-.tz{opacity:1}
-.tz span{position:absolute;top:50%;translate:-50% -40%;font-size:calc(var(--u) * 11);line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap;
-  opacity:0;transition:opacity .25s,translate .35s cubic-bezier(.2,.7,.2,1)}
-.tz span:nth-child(2){transition-delay:.06s}.tz span:nth-child(3){transition-delay:.12s}
-.ltr{transition:opacity .2s}
-.tz-on .ltr{opacity:0}.tz-on .tz span{opacity:1;translate:-50% -50%}   /* the codes step aside; the times come in one after another, at the codes' size */
+/* each code is its own hover zone: hover IT and only IT turns into Italy's time (a page-coloured tile covers the code) */
+.tz{position:absolute;margin:0;pointer-events:none}
+.tz span{position:absolute;top:0;bottom:0;translate:-50% 0;display:flex;align-items:baseline;justify-content:center;gap:calc(var(--u) * 4);padding:calc(var(--u) * 7) calc(var(--u) * 5) 0;background:var(--page);
+  pointer-events:auto;cursor:default;opacity:0;transition:opacity .25s}
+.tz span b{font-weight:400;font-size:calc(var(--u) * 10.5);line-height:1;letter-spacing:-.01em;white-space:nowrap;
+  translate:0 calc(var(--u) * 3);transition:translate .4s cubic-bezier(.2,.7,.2,1)}
+.tz span i{font-style:normal;font-size:calc(var(--u) * 7.5);letter-spacing:.05em;opacity:.55;translate:0 calc(var(--u) * 3);transition:translate .4s .05s cubic-bezier(.2,.7,.2,1)}
+.tz span:hover{opacity:1}.tz span:hover b,.tz span:hover i{translate:0 0}
+.bw-ln{display:block;overflow:hidden;padding-bottom:.12em;margin-bottom:-.12em}.bw-li{display:block}   /* bio load-in: one mask per line */
 .ct-t{position:absolute;right:0;top:100%;margin-top:calc(var(--u) * 6);font-size:calc(var(--u) * 11);line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 .contact:has(a:hover) .ct-t,.contact a:focus-visible ~ .ct-t{opacity:.7}
-/* mini player: the scroll/grid switch's pill, bottom right */
-.pl{position:fixed;z-index:50;right:calc(var(--u) * 16);bottom:calc(var(--u) * 16);display:flex;align-items:center;gap:calc(var(--u) * 10);
-  padding:calc(var(--u) * 4) calc(var(--u) * 14) calc(var(--u) * 4) calc(var(--u) * 4);background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px;
-  font-size:max(11px,calc(var(--u) * 12));line-height:1;white-space:nowrap}
-.pl button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-.pl-pp{width:max(24px,calc(var(--u) * 24));height:max(24px,calc(var(--u) * 24));display:block}
+/* mini player: same type size and pill as the scroll/grid switch, bottom right */
+.pl{position:fixed;z-index:50;right:calc(var(--u) * 16);bottom:calc(var(--u) * 16);display:flex;align-items:center;gap:calc(var(--u) * 7);
+  padding:calc(var(--u) * 2) calc(var(--u) * 9) calc(var(--u) * 2) calc(var(--u) * 2);background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px;
+  font-size:max(10px,calc(var(--u) * 9.5));letter-spacing:.01em;line-height:1;white-space:nowrap}
+.pl button,.pl a{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.pl-pp{width:max(22px,calc(var(--u) * 22));height:max(22px,calc(var(--u) * 22));display:block}
 .pl-pp svg{display:block;width:100%;height:100%;overflow:visible}
 .pl-pp .pa{display:none}.pl.on .pl-pp .pa{display:inline}.pl.on .pl-pp .pl-i{display:none}
-.pl-t b{font-weight:438}.pl-t i{font-style:normal;opacity:.6;margin-left:.3em}
-.pl-sep{opacity:.35}
-.pl-nx{display:flex;align-items:center;gap:.3em}
-.pl-nx em{font-style:normal;opacity:.6;max-width:0;overflow:hidden;transition:max-width .45s cubic-bezier(.2,.7,.2,1)}
-.pl-nx:hover em,.pl-nx:focus-visible em{max-width:16em}
+.pl-k{opacity:.5}
+.pl-t b{font-weight:438}
+.pl-nx{display:flex;align-items:center;gap:.35em;opacity:.7}.pl-nx:hover,.pl-nx:focus-visible{opacity:1}
+.pl-nx svg{width:1em;height:1em;display:block}
+.pl-nx em{font-style:normal;order:-1;max-width:0;overflow:hidden;opacity:.7;transition:max-width .45s cubic-bezier(.2,.7,.2,1)}
+.pl-nx:hover em,.pl-nx:focus-visible em{max-width:12em}
+.pl-all{display:block;opacity:.7;padding-left:calc(var(--u) * 7)!important;border-left:1px solid rgba(0,0,0,.25)!important}.pl-all:hover{opacity:1}
+.pl-all .ico{width:max(14px,calc(var(--u) * 12));height:max(14px,calc(var(--u) * 12));display:block}
 @media (max-width:640px){.tz,.ct-t,.pl{display:none}}
 </style></head><body>
 <header class="mh"><div class="mh-logo"><span class="vh">batty.studio</span><!--LETTER:logo--></div>
   <button class="mh-btn" type="button" aria-expanded="false" aria-controls="mp"><span>menu</span></button></header>
 <nav class="mp" id="mp" aria-label="menu">
   <div class="mp-grp"><p class="mp-k">my work</p><div class="mp-big">
-    <a href="https://battystudio.xyz/plume">plume<sup>(1)</sup></a>
-    <a href="https://digital-aura-demo.framer.website/" target="_blank" rel="noopener">digital aura<sup>(2)</sup></a>
-    <a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">batty.sound<sup>(3)</sup></a>
-    <a href="#aspca" data-lb="aspca">aspca<sup>(4)</sup></a>
-    <a href="#slowly-slowly" data-lb="slowly-slowly">slowly slowly<sup>(5)</sup></a>
-    <a href="#nrdc-our-planet" data-lb="nrdc-our-planet">nrdc<sup>(6)</sup></a>
+    <a href="#plume" data-go="plume">plume<sup>(1)</sup></a>
+    <a href="#digital-aura" data-go="digital-aura">digital aura<sup>(2)</sup></a>
+    <a href="#batty-sound" data-go="batty-sound">batty.sound<sup>(3)</sup></a>
+    <a href="#aspca" data-go="aspca">aspca<sup>(4)</sup></a>
+    <a href="#slowly-slowly" data-go="slowly-slowly">slowly slowly<sup>(5)</sup></a>
+    <a href="#nrdc-our-planet" data-go="nrdc-our-planet">nrdc<sup>(6)</sup></a>
   </div></div>
   <div class="mp-grp mp-big"><a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">my music</a></div>
-  <p class="mp-cta">Interested in chatting? <a href="mailto:janelsheehan@gmail.com">Get in touch!</a></p>
-  <div class="mp-soc"><a href="https://dribbble.com/battydesigns" target="_blank" rel="noopener">dribbble</a><a href="https://soundcloud.com/darkcoretruth/sets" target="_blank" rel="noopener">soundcloud</a><a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">subvert</a></div>
+  <div class="mp-cta"><p class="mp-k">interested in chatting?</p><a href="mailto:janelsheehan@gmail.com">get in touch</a></div>
+  <div class="mp-soc">
+    <a href="https://soundcloud.com/darkcoretruth/sets" target="_blank" rel="noopener" aria-label="soundcloud"><!--ICON:soundcloud--></a>
+    <a href="https://dribbble.com/battydesigns" target="_blank" rel="noopener" aria-label="dribbble"><!--ICON:dribbble--></a>
+    <a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener" aria-label="subvert"><!--ICON:subvert--></a>
+  </div>
 </nav>
 <main class="pg">
-  <div class="w nav" style="--x:9;--y:1.5;--w:78">my work</div>
-  <div class="w sub p1" style="--x:16;--y:18.5;--w:59"><a href="https://battystudio.xyz/plume">plume<sup>(1)</sup></a></div>
-  <div class="w sub" style="--x:17;--y:34.5;--w:90"><a href="https://digital-aura-demo.framer.website/" target="_blank" rel="noopener">digital aura<sup>(2)</sup></a></div>
+  <nav class="w wk" style="--x:9;--y:1.5;--w:200" aria-label="my work">
+    <button class="nav wk-b" type="button"><span class="wk-u">my work</span><sup>(6)</sup></button>
+    <div class="sub wk-l">
+      <a class="p1" href="#plume" data-go="plume">plume<sup>(1)</sup></a>
+      <a href="#digital-aura" data-go="digital-aura">digital aura<sup>(2)</sup></a>
+      <a href="#batty-sound" data-go="batty-sound">batty.sound<sup>(3)</sup></a>
+      <a href="#aspca" data-go="aspca">aspca<sup>(4)</sup></a>
+      <a href="#slowly-slowly" data-go="slowly-slowly">slowly slowly<sup>(5)</sup></a>
+      <a href="#nrdc-our-planet" data-go="nrdc-our-planet">nrdc<sup>(6)</sup></a>
+    </div>
+  </nav>
   <img class="w ltr" style="--x:456;--y:9.95;--w:113" src="assets/shared/it-gla-fl.svg" alt="IT GLA FL">
   <div class="w nav mm" style="--x:930;--y:1.5;--w:86"><a href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">my music</a></div>
   <div class="w strip" style="--x:0;--y:61;--w:1026"><!--SNIPPET--></div>
   <p class="w bio" style="--x:14;--y:470;--w:435">I work with organizations, artists, &amp; impact agencies to envision a shared language for culture, design,<br>+ creative spaces.</p>
   <div class="w logo" style="--x:837;--y:487;--w:179"><span class="vh">batty.studio</span><!--LETTER:logo--></div>
   <!--ROW2-->
-  <p class="w contact" style="--x:614;--y:642;--w:399">Interested in chatting? <a href="mailto:janelsheehan@gmail.com">Get in touch!</a></p>
+  <p class="w contact" style="--x:614;--y:642;--w:399"><span class="ct-q">Interested in chatting?</span> <a href="mailto:janelsheehan@gmail.com">Get in touch<span class="ct-x">!</span></a></p>
+  <div class="ft">
   <div class="w rule foot" style="--x:0;--b:43.5;--w:1026"></div>
   <p class="w copy foot" style="--x:15.5;--b:43;--w:427">© 2026 batty.studio (<em><span class="vh">human designer</span><!--LETTER:human-designer--></em> :)</p>
   <a class="w lk foot" style="--x:691.2;--b:23.5" href="https://dribbble.com/battydesigns" target="_blank" rel="noopener">dribbble.com</a>
@@ -150,26 +198,105 @@ a{color:inherit;text-decoration:none}
   <a class="w lk foot" style="--x:806.4;--b:23.5" href="https://soundcloud.com/darkcoretruth/sets" target="_blank" rel="noopener">Soundcloud.com</a>
   <span class="w star foot" style="--x:923.5;--b:24.8" aria-hidden="true">*</span>
   <a class="w lk foot" style="--x:946.2;--b:23.5;color:#040303" href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener">Subvert.fm</a>
+  <a class="w lk foot ft-home" href="https://battystudio.xyz/">batty.studio</a>
+  </div>
 </main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <filter id="bw-ink" x="-15%" y="-40%" width="130%" height="180%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7" result="n"/>
+    <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/>
+    <feDisplacementMap in="b" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feColorMatrix in="d" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 14 -5"/>
+  </filter></defs></svg>
+<template id="ico-subvert"><!--ICON:subvert--></template>
+<script>
+/* the project lists (desktop "my work", phone menu) are an index of the strip: a click brings that tile into view,
+   slides the strip to it and gives it its hover zoom for a moment. The tile itself is what opens the project. */
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest("a[data-go]"); if (!a) return;
+  var tile = document.querySelector('.bw-tile[data-slug="' + a.getAttribute("data-go") + '"]'); if (!tile) return;
+  e.preventDefault();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();     // closes the "my work" list
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, track = tile.closest(".bw-track"), root = tile.closest(".bw-work");
+  var r = tile.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > innerHeight) scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: reduce ? "auto" : "smooth" });
+  if (track && root && root.getAttribute("data-layout") === "rail") {
+    var x = Math.min(tile.offsetLeft, track.scrollWidth - track.clientWidth);
+    if (window.gsap && !reduce) gsap.to(track, { scrollLeft: x, duration: .9, ease: "power3.inOut", overwrite: true }); else track.scrollLeft = x;
+  }
+  setTimeout(function () {
+    tile.classList.add("bw-pick"); tile.dispatchEvent(new MouseEvent("mouseenter"));
+    setTimeout(function () { tile.classList.remove("bw-pick"); tile.dispatchEvent(new MouseEvent("mouseleave")); }, 1100);
+  }, reduce ? 0 : 750);
+});
+</script>
+<script>
+/* load-in for the logo and the intro text (desktop). Logo: the plume headline's GSAP blur-in (blur 20px -> 0, 1.5s, power2.out),
+   but the blur runs through a threshold, so the letters wick in with inky edges instead of focusing like a lens. The filter comes
+   off when it lands, so the logo stays crisp. Bio: the plume page's text load-in (fade + 15 design px rise, 1.4s). */
+(function () {
+  if (innerWidth <= 640 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var logo = document.querySelector(".logo .lt"), bio = document.querySelector(".bio"), u = innerWidth / 1026;
+  if (logo) logo.style.opacity = 0;
+  if (bio) bio.style.visibility = "hidden";
+  function go(gs) {
+    var f = document.getElementById("bw-ink"), blur = f && f.querySelector("feGaussianBlur"), disp = f && f.querySelector("feDisplacementMap");
+    function seen(el, fn) { if (!el) return; var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); fn(); } }, { threshold: .3 }); io.observe(el); }
+    seen(logo, function () {
+      logo.style.filter = "url(#bw-ink)";
+      gs.timeline({ delay: .9, onComplete: function () { logo.style.filter = ""; } })   // as the tiles land
+        .fromTo(logo, { opacity: 0, scale: .94, transformOrigin: "50% 60%" }, { opacity: 1, scale: 1, duration: 1.5, ease: "power2.out", clearProps: "transform,transformOrigin" }, 0)
+        .fromTo(blur, { attr: { stdDeviation: 5 } }, { attr: { stdDeviation: 0 }, duration: 1.5, ease: "power2.out" }, 0)
+        .fromTo(disp, { attr: { scale: 3 } }, { attr: { scale: 0 }, duration: 1.5, ease: "power2.out" }, 0);
+    });
+    // bio: each line rises out of its own mask, one after another; the original markup comes back when it lands
+    seen(bio, function () { (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {   // measure lines with the real font
+      var html = bio.innerHTML;
+      bio.innerHTML = html.split(/<br\s*\/?>/i).map(function (seg) {
+        return seg.trim().split(/\s+/).map(function (w) { return '<span class="bw-wd">' + w + "</span>"; }).join(" ");
+      }).join("<br>");
+      var lines = [], top = null;
+      bio.querySelectorAll(".bw-wd").forEach(function (w) { if (w.offsetTop !== top) { top = w.offsetTop; lines.push([]); } lines[lines.length - 1].push(w.innerHTML); });
+      bio.innerHTML = lines.map(function (l) { return '<span class="bw-ln"><span class="bw-li">' + l.join(" ") + "</span></span>"; }).join("");
+      bio.style.visibility = "";
+      gs.fromTo(bio.querySelectorAll(".bw-li"), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.2, ease: "power3.out", stagger: .14, delay: 1.6,
+        onComplete: function () { bio.innerHTML = html; } });
+    }); });
+  }
+  var tries = 0, w = setInterval(function () {                                   // GSAP comes from the CDN; give it a moment
+    if (window.gsap) { clearInterval(w); go(window.gsap); }
+    else if (++tries > 40) { clearInterval(w); if (logo) logo.style.opacity = ""; if (bio) bio.style.visibility = ""; }
+  }, 50);
+})();
+</script>
+<script>
+(function () {   /* phones: the CTA row rises in, then its underline draws (desktop: see the scroll effect) */
+  var ct = document.querySelector(".contact"); if (!ct || innerWidth > 640) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) { ct.classList.add("ct-in"); return; }
+  var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); ct.classList.add("ct-in"); } }, { threshold: .6 }); io.observe(ct);
+})();
+</script>
 <script>window.BW_TRACKS = /*TRACKS*/[];</script>
 <script>
 /* desktop: hover the IT GLA FL mark -> the codes fade and each place's local time sits where its code was.
    Hover "Get in touch!" -> the time where you are, underneath. HOME is a placeholder until the home city is set. */
 (function () {
   var HOME = ["Europe/London", "glasgow"];
-  var Z = [["Europe/Rome", .076], ["Europe/London", .497], ["America/New_York", .927]];   // centres of IT / GLA / FL in the lettering
+  // zone, centre of the code in the lettering, code width %, locale whose short zone name reads best (CET/CEST, GMT/BST, EST/EDT)
+  var Z = [["Europe/Rome", .076, 18, "en-GB"], ["Europe/London", .497, 28, "en-GB"], ["America/New_York", .927, 18, "en-US"]];
+  function zn(z, loc) { var p = new Intl.DateTimeFormat(loc, { timeZone: z, timeZoneName: "short" }).formatToParts(new Date()).filter(function (x) { return x.type === "timeZoneName"; })[0]; return p ? p.value : ""; }
   function hm(z) { return new Intl.DateTimeFormat("en-GB", { timeZone: z, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date()); }
   var im = document.querySelector(".ltr");
   if (im) {
     var tz = document.createElement("p"); tz.className = "w tz"; tz.setAttribute("aria-hidden", "true");
     tz.style.cssText = im.getAttribute("style") + ";height:calc(var(--u) * 23.1)";
-    tz.innerHTML = Z.map(function (z) { return '<span style="left:' + (z[1] * 100) + '%"></span>'; }).join("");
+    tz.innerHTML = Z.map(function (z) { return '<span style="left:' + (z[1] * 100) + '%;min-width:' + z[2] + '%"><b></b><i></i></span>'; }).join("");
     im.after(tz);
-    var sp = tz.querySelectorAll("span"), t = 0;
-    function fill() { Z.forEach(function (z, i) { sp[i].textContent = hm(z[0]); }); }
-    im.addEventListener("mouseenter", function () { fill(); t = setInterval(fill, 15000); document.body.classList.add("tz-on"); });
-    im.addEventListener("mouseleave", function () { clearInterval(t); document.body.classList.remove("tz-on"); });
-    im.title = "";
+    tz.querySelectorAll("span").forEach(function (sp, i) {
+      var t = 0, b = sp.firstChild, n = sp.lastChild; function fill() { b.textContent = hm(Z[i][0]); n.textContent = zn(Z[i][0], Z[i][3]); }
+      sp.addEventListener("mouseenter", function () { fill(); t = setInterval(fill, 15000); });
+      sp.addEventListener("mouseleave", function () { clearInterval(t); });
+    });
   }
   var ct = document.querySelector(".contact a");
   if (ct) {
@@ -188,21 +315,31 @@ a{color:inherit;text-decoration:none}
     '<path class="pa" d="M23 20v16M33 20v16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
     '<circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" opacity=".1"/>' +
     '<circle class="ring" cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="144.51" stroke-dashoffset="0" transform="rotate(-90 28 28)"/></svg></button>' +
-    '<span class="pl-t"><b></b><i></i></span><span class="pl-sep" aria-hidden="true">/</span>' +
-    '<button type="button" class="pl-nx">next <em></em><span aria-hidden="true">\u2192</span></button>';
+    '<span class="pl-t"><span class="pl-k">my music:</span> <b></b></span>' +
+    (T.length > 1 ? '<button type="button" class="pl-nx"><em></em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4.2v7.6c0 .55.6.88 1.06.58l5.6-3.8a.7.7 0 0 0 0-1.16l-5.6-3.8C4.6 3.32 4 3.65 4 4.2Z" fill="currentColor"/><path d="M12.5 4v8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>' : '') +
+    '<a class="pl-all" href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener" aria-label="all tracks on subvert" title="all tracks on subvert">' + document.getElementById("ico-subvert").innerHTML + '</a>';
   document.body.appendChild(el);
   var pp = el.querySelector(".pl-pp"), ring = el.querySelector(".ring"), nx = el.querySelector(".pl-nx");
   function show() {
-    el.querySelector(".pl-t b").textContent = T[i].title; el.querySelector(".pl-t i").textContent = T[i].artist || "";
-    var n = T[(i + 1) % T.length]; nx.querySelector("em").textContent = n.title; nx.setAttribute("aria-label", "next: " + n.title);
+    el.querySelector(".pl-t b").textContent = T[i].title;
+    if (nx) { var n = T[(i + 1) % T.length]; nx.querySelector("em").textContent = n.title; nx.setAttribute("aria-label", "next: " + n.title); }
   }
-  function load(k, play) { i = (k + T.length) % T.length; au.src = T[i].src; show(); ring.style.strokeDashoffset = 0; if (play) au.play().catch(function () {}); }
+  function load(k, play) { i = (k + T.length) % T.length; au.src = T[i].src; au.load(); show(); ring.style.strokeDashoffset = 0; if (play) au.play().catch(function () {}); }   // load(): Safari ignores play() right after a src change without it
   pp.addEventListener("click", function () { if (!au.src) load(i, true); else if (au.paused) au.play().catch(function () {}); else au.pause(); });
-  nx.addEventListener("click", function () { load(i + 1, !au.paused || el.classList.contains("on")); });
+  if (nx) nx.addEventListener("click", function () { load(i + 1, !au.paused || el.classList.contains("on")); });
   au.addEventListener("play", function () { el.classList.add("on"); pp.setAttribute("aria-label", "pause"); });
   au.addEventListener("pause", function () { el.classList.remove("on"); pp.setAttribute("aria-label", "play"); });
   au.addEventListener("timeupdate", function () { if (au.duration) ring.style.strokeDashoffset = 144.51 * (1 - au.currentTime / au.duration); });
   au.addEventListener("ended", function () { load(i + 1, true); });
+  // never cover the footer: once the footer's top line scrolls up to the player, the player rides up with it
+  var rule = document.querySelector(".rule.foot");
+  function lift() {
+    if (!rule) return;
+    var gap = innerWidth / 1026 * 12, base = innerHeight - parseFloat(getComputedStyle(el).bottom);   // the player's bottom edge, unlifted
+    var up = Math.max(0, base + gap - rule.getBoundingClientRect().top);
+    el.style.transform = up ? "translateY(" + (-up).toFixed(1) + "px)" : "";
+  }
+  addEventListener("scroll", lift, { passive: true }); addEventListener("resize", lift); lift();
   show();
 })();
 </script>
@@ -213,17 +350,12 @@ a{color:inherit;text-decoration:none}
   var mh = document.querySelector(".mh"), btn = document.querySelector(".mh-btn"), mp = document.getElementById("mp"), de = document.documentElement;
   if (!mh) return;
   // ↗ after every link that leaves the site (same diagonal arrow as the "visit" bubble)
-  mp.querySelectorAll("a[target=_blank]").forEach(function (a) { a.insertAdjacentHTML("beforeend", '<svg class="ext" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5 12 4M5.5 4H12v6.5"/></svg>'); });
+  mp.querySelectorAll("a[target=_blank]").forEach(function (a) { if (a.querySelector(".ico")) return; a.insertAdjacentHTML("beforeend", '<svg class="ext" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5 12 4M5.5 4H12v6.5"/></svg>'); });
   function pos() { mh.style.transform = "translateY(" + (-Math.max(0, scrollY - 100)) + "px)"; }
   addEventListener("scroll", pos, { passive: true }); pos();
   function set(open) { de.classList.toggle("menu-open", open); btn.setAttribute("aria-expanded", open); btn.querySelector("span").textContent = open ? "close" : "menu"; }
   btn.addEventListener("click", function () { set(!de.classList.contains("menu-open")); });
-  mp.addEventListener("click", function (e) {
-    var a = e.target.closest("a"); if (!a) return;
-    set(false);
-    var lb = a.getAttribute("data-lb"), tile = lb && document.querySelector('.bw-tile[data-slug="' + lb + '"]');
-    if (tile) { e.preventDefault(); tile.click(); }                  // lightbox projects open over the page, as from the strip
-  });
+  mp.addEventListener("click", function (e) { if (e.target.closest("a")) set(false); });
   addEventListener("keydown", function (e) { if (e.key === "Escape" && de.classList.contains("menu-open")) { set(false); btn.focus(); } });
   matchMedia("(max-width:640px)").addEventListener("change", function (m) { if (!m.matches) set(false); });
 })();
