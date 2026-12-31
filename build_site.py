@@ -120,11 +120,12 @@ STRIP = '''  var PROJECTS = [
                  fps: 12, left: "36.04%", top: "-7.54%", width: "80.07%" } },   // 9 design px down + right: clear of "FL"
     { slug: "plume", title: "plume", meta: "case study", type: "case", featured: true, cursor: "featured",   // the cursor takes over the bubble's word
       href: "/plume", thumb: ASSET + "plume/thumb-2.jpg" },
-    { slug: "aspca", title: "aspca", meta: "a/b pushdown", type: "lightbox", dark: true,
+    // fx: how the lightbox opens from this tile (cascade | pixel | dissolve | fluid | mosaic). Leave it out for the default (cascade).
+    { slug: "aspca", title: "aspca", meta: "a/b pushdown", type: "lightbox", dark: true, fx: "mosaic",
       thumb: ASSET + "aspca/thumb.jpg", images: [ ASSET + "aspca/01.jpg" ] },
-    { slug: "slowly-slowly", title: "slowly slowly", meta: "brand tiles", type: "lightbox", pixel: true,   // dithered art: scale it up with hard pixels
+    { slug: "slowly-slowly", title: "slowly slowly", meta: "brand tiles", type: "lightbox", pixel: true, fx: "pixel",   // dithered art: scale it up with hard pixels
       thumb: ASSET + "slowly-slowly/thumb.jpg", images: [ ASSET + "slowly-slowly/01.jpg" ] },
-    { slug: "nrdc-our-planet", title: "nrdc", meta: "landing page", type: "lightbox", dark: true,
+    { slug: "nrdc-our-planet", title: "nrdc", meta: "landing page", type: "lightbox", dark: true, fx: "fluid",
       thumb: ASSET + "nrdc-our-planet/thumb.jpg", images: [ NRDC_VIDEO ] }
   ];'''
 if 'plume' in FROM_SITE: STRIP = STRIP.replace('plume/thumb-2.jpg', 'plume/thumb-3.jpg')

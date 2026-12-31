@@ -1270,7 +1270,7 @@
     var p = BY[slug]; if (!p || !p.images || !p.images.length) return;
     cur = p; idx = 0; lastFocus = document.activeElement;
     $(".bw-lb-title").innerHTML = p.title + (p.meta ? " <small>(" + p.meta + ")</small>" : "");
-    var fx = from && OPTIONS.lbFx && !reduce;      // images and videos (a video needs to be on this site's own server)
+    var fx = from && OPTIONS.lbFx && p.fx !== "none" && !reduce;      // images and videos (a video needs to be on this site's own server); fx: "none" = plain fade
     function show() { lb.classList.add("open"); lb.setAttribute("aria-hidden", "false"); }
     render();
     if (fx) {                                     // the lightbox opens the moment the tiles are ready to fly (the tile stays in view until then)
@@ -1304,9 +1304,9 @@
      normal fade-in, untouched. */
   var FX = null;
   var FX_MODES = ["cascade", "pixel", "dissolve", "fluid", "mosaic"];
-  function fxMode() {                                   // ?fx=pixel in the address overrides OPTIONS.lbFx (for comparing them)
+  function fxMode(p) {                                  // which effect: ?fx=name in the address (for trying them) > the project's fx > OPTIONS.lbFx
     var q = (location.search.match(/[?&]fx=([a-z]+)/) || [])[1];
-    return FX_MODES.indexOf(q) > -1 ? q : (FX_MODES.indexOf(OPTIONS.lbFx) > -1 ? OPTIONS.lbFx : "cascade");
+    return [q, p && p.fx, OPTIONS.lbFx].filter(function (m) { return FX_MODES.indexOf(m) > -1; })[0] || "cascade";
   }
   function fxInit() {
     if (FX) return FX;
@@ -1341,7 +1341,7 @@
       " if(uMode<.5){ float r=h(floor(vP/3.)); float front=clamp(uP*1.7-dist*.7,0.,1.); col=mix(A(u),B(u),step(r,front)); }" +
       " else if(uMode<1.5){ vec2 w=vec2(fbm(q*2.2+uT*.9), fbm(q*2.2+vec2(5.2,1.3)-uT*.9))-.5; float s=sin(clamp(uP,0.,1.)*3.14159)*.3;" +
       "   float m=smoothstep(0.,.25, uP*1.25-dist*.5-fbm(q*2.+w*1.5+uT*.5)*.55+.05); col=mix(A(u+w*s), B(u-w*s*(1.-m)), m); }" +
-      " else { float bs=mix(56.,1.,smoothstep(0.,.9,uP)); vec2 g=(floor((vP-uR.xy)/bs)+.5)*bs; vec2 uu=g/uR.zw; col=mix(A(uu),B(uu),smoothstep(.12,.55,uP-dist*.12)); }" +
+      " else { float lv=floor(mix(4.99,0.,smoothstep(0.,.9,uP))); float bs=exp2(lv); vec2 g=(floor((vP-uR.xy)/bs)+.5)*bs; vec2 uu=g/uR.zw; col=mix(A(uu),B(uu),smoothstep(.12,.55,uP-dist*.12)); }" +   // block size steps 16 > 8 > 4 > 2 > 1 px, like a pixelated image resolving
       " gl_FragColor=col*uOp; }";
     function sh(t, src) { var o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
     function prog(v, f, un, at) {
@@ -1376,7 +1376,7 @@
       full.addEventListener("loadeddata", ready, { once: true }); full.addEventListener("error", fail, { once: true }); full.src = src; full.load();
     } else { full = new Image(); full.onload = ready; full.onerror = fail; full.src = src; }
     function run() {
-      var gl = X.gl, c = X.c, dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, mode = fxMode();
+      var gl = X.gl, c = X.c, dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, mode = fxMode(cur);
       var pixel = from.tile.classList.contains("is-pixel") || mode === "mosaic";
       try { fxTex(gl, X.tA, thumb, pixel); fxTex(gl, X.tB, full, pixel && mode !== "mosaic"); } catch (err) { console.warn("[bw-lbfx] not readable here (another host or file://), plain fade", err); return done(); }
       start();
