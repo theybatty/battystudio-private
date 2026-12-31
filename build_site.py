@@ -225,9 +225,15 @@ shell = open('rm_shell.html').read()
 def _title(f): return re.sub(r'^\d+[ ._-]*', '', os.path.splitext(f)[0])
 REAL_TRACKS = []
 if os.path.isdir('brand/audio'):
-    for f in sorted(x for x in os.listdir('brand/audio') if x.lower().endswith('.mp3')):
-        slug = re.sub(r'[^a-z0-9]+', '-', _title(f).lower()).strip('-')
-        os.makedirs(os.path.join(OUT, 'assets/audio'), exist_ok=True); shutil.copyfile('brand/audio/' + f, os.path.join(OUT, 'assets/audio', slug + '.mp3'))
+    for f in sorted(x for x in os.listdir('brand/audio') if os.path.isfile('brand/audio/' + x) and x.lower().endswith(('.mp3', '.wav', '.aif', '.aiff', '.m4a'))):
+        slug = re.sub(r'[^a-z0-9]+', '-', _title(f).lower()).strip('-'); dst = os.path.join(OUT, 'assets/audio', slug + '.mp3')
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if f.lower().endswith('.mp3'): shutil.copyfile('brand/audio/' + f, dst)
+        else:   # converted once, then reused from brand/audio/_cache/ until the master changes
+            cache = os.path.join('brand/audio/_cache', slug + '.mp3'); os.makedirs(os.path.dirname(cache), exist_ok=True)
+            if not os.path.exists(cache) or os.path.getmtime(cache) < os.path.getmtime('brand/audio/' + f):
+                subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', 'brand/audio/' + f, '-codec:a', 'libmp3lame', '-b:a', '192k', cache], check=True)   # ~1.4 MB a minute
+            shutil.copyfile(cache, dst)
         REAL_TRACKS.append({'title': _title(f), 'artist': 'darkcore truth', 'src': 'assets/audio/' + slug + '.mp3'})
 TEST_TRACKS = []
 for n, (hz, name) in enumerate(((220, 'test tone a'), (277, 'test tone b'), (330, 'test tone c')), 1):
@@ -303,9 +309,12 @@ DEMO_BAR = (
   'test page · build ' + __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%m-%d %H:%M') + ' UTC · load-in: '
   + ' / '.join(LINK('intro', k) for k in ('deal', 'focus', 'none'))
   + '</nav>'
-  + '<script>if(location.protocol!=="file:"&&!/demo/.test(location.hash))document.querySelector(".bw-demo").remove();</script>'   # the test bar only shows locally (or with #demo)
+  + '<script>if(!/demo/.test(location.hash))document.querySelector(".bw-demo").remove();</script>'   # the test bar only shows with #demo in the address (the player has the corner now)
   + '<script>function bwP(k,v){var h=location.hash.slice(1).split("&").filter(function(x){return x&&x.indexOf(k+"=")!==0});h.push(k+"="+v);location.hash=h.join("&");location.reload();return false}</script>')
 shell = shell.replace('</title>', '</title>\n<meta name="robots" content="noindex">', 1)   # dev link: keep it out of search results
+BUILD = __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%m-%d %H:%M')
+shell = shell.replace('<head>', '<head>\n<!-- build %s UTC -->' % BUILD, 1)   # the stamp update-site.sh prints; also in the console
+shell = shell.replace('</body>', '<script>console.info("batty.studio build %s UTC")</script>\n</body>' % BUILD, 1)
 SCROLL_DEBUG = r'''<script>
 /* add #debug to the address: a live panel that shows every wheel event and every scroll, so we can see on your Mac
    exactly where a flick goes. Nothing runs without #debug. */

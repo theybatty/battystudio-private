@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="theme-color" content="#ddd5e9"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Work strip test</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Inter Tight as a variable font, so the in-between weights from your Readymag text styles (275, 315, 350, 438) exist -->
@@ -55,12 +55,12 @@ a{color:inherit;text-decoration:none}
    first 100px of scroll, then it scrolls away. Load-in as there: .2s ease, from 10 design px higher, faded out. */
 @media (max-width:640px){
   :root{--p:calc(100vw / 320)}
-  .pg{height:auto;padding:calc(var(--p) * 56 + 26px) 0 24px}   /* room for the bat to overhang below the logo */
+  .pg{height:auto;padding:calc(var(--p) * 56 + 8px) 0 24px}    /* tight under the logo (the bat sits a little lower on phones) */
   .w{position:static;width:auto;margin:0 16px}
   .nav,.sub,.logo,.ltr,.rule{display:none}
   .strip{margin:0 0 16px}
   .bio{font-size:22px;line-height:26px;letter-spacing:-.5px;margin-top:20px}
-  .contact{font-size:19px;line-height:24px;margin-top:20px;opacity:1}
+  .contact{font-size:16px;line-height:22px;margin-top:44px;opacity:1}   /* clearly a step below the bio, with room above it */
   .copy{font-size:17px;line-height:24px;margin-top:40px;white-space:normal}.lk,.star{display:inline-block;margin:8px 0 0 16px;font-size:13px}.star{display:none}
   .mh{display:flex;position:fixed;z-index:1001;left:0;right:0;top:0;height:calc(var(--p) * 54);align-items:center;justify-content:center;pointer-events:none;will-change:transform}
   .mh-logo{display:block;margin-top:calc(var(--p) * 2);animation:mh-in .2s ease-in-out backwards}
@@ -68,7 +68,7 @@ a{color:inherit;text-decoration:none}
   .mh-logo .lt{display:block;width:calc(var(--p) * 103.45)!important;height:calc(var(--p) * 45.15)!important;vertical-align:0!important}
   /* menu button: the scroll/grid switch's pill (same size, stroke, fill), so it reads over photos too; 44px tap target */
   .mh-btn{position:absolute;right:8px;top:50%;translate:0 -50%;height:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;pointer-events:auto;-webkit-tap-highlight-color:transparent;display:grid;place-items:center}
-  .mh-btn span{display:block;padding:0 .75em;height:26px;line-height:24px;font-size:13px;letter-spacing:.01em;background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px}
+  .mh-btn span{display:block;padding:2px .75em 0;height:26px;line-height:22px;font-size:13px;letter-spacing:.01em;background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px}
   .mh-btn:focus-visible{outline:none}.mh-btn:focus-visible span{outline:2px solid var(--ink);outline-offset:2px}
   .mp{display:flex;flex-direction:column;position:fixed;inset:0;z-index:1000;background:var(--page);padding:calc(var(--p) * 64) 16px calc(24px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;
     opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
@@ -94,9 +94,12 @@ a{color:inherit;text-decoration:none}
 
 /* ---- desktop extras: local times on the IT GLA FL mark, the time beside "Get in touch!", the mini player ---- */
 .tz{position:absolute;margin:0;pointer-events:none;opacity:0;transition:opacity .3s}
-.tz span{position:absolute;top:50%;translate:-50% -50%;font-size:calc(var(--u) * 15);line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ltr{transition:opacity .3s}
-.tz-on .ltr{opacity:.12}.tz-on .tz{opacity:1}
+.tz{opacity:1}
+.tz span{position:absolute;top:50%;translate:-50% -40%;font-size:calc(var(--u) * 11);line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap;
+  opacity:0;transition:opacity .25s,translate .35s cubic-bezier(.2,.7,.2,1)}
+.tz span:nth-child(2){transition-delay:.06s}.tz span:nth-child(3){transition-delay:.12s}
+.ltr{transition:opacity .2s}
+.tz-on .ltr{opacity:0}.tz-on .tz span{opacity:1;translate:-50% -50%}   /* the codes step aside; the times come in one after another, at the codes' size */
 .ct-t{position:absolute;right:0;top:100%;margin-top:calc(var(--u) * 6);font-size:calc(var(--u) * 11);line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 .contact:has(a:hover) .ct-t,.contact a:focus-visible ~ .ct-t{opacity:.7}
 /* mini player: the scroll/grid switch's pill, bottom right */
@@ -180,10 +183,11 @@ a{color:inherit;text-decoration:none}
   var T = window.BW_TRACKS || []; if (!T.length) return;
   var i = 0, au = new Audio(); au.preload = "none";
   var el = document.createElement("div"); el.className = "pl"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "music player");
-  el.innerHTML = '<button type="button" class="pl-pp" aria-label="play"><svg viewBox="0 0 56 56" fill="none" aria-hidden="true">' +
-    '<circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" opacity=".25"/>' +
-    '<circle class="ring" cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" stroke-dasharray="144.51" stroke-dashoffset="144.51" transform="rotate(-90 28 28)"/>' +
-    '<path class="pl-i" d="M23 18.5v19L38 28z" fill="currentColor"/><path class="pa" d="M23 19v18M33 19v18" stroke="currentColor" stroke-width="2.5"/></svg></button>' +
+  el.innerHTML = '<button type="button" class="pl-pp" aria-label="play"><svg viewBox="0 0 56 56" fill="none" aria-hidden="true">' +   // the tiles' play button, path for path
+    '<path class="pl-i" d="M21 34.7V21.3c0-2.33 2.54-3.77 4.54-2.57l11.17 6.7c1.94 1.17 1.94 3.98 0 5.15l-11.17 6.7c-2 1.2-4.54-.24-4.54-2.57Z" fill="currentColor" stroke="currentColor" stroke-width="2"/>' +
+    '<path class="pa" d="M23 20v16M33 20v16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" opacity=".1"/>' +
+    '<circle class="ring" cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="144.51" stroke-dashoffset="0" transform="rotate(-90 28 28)"/></svg></button>' +
     '<span class="pl-t"><b></b><i></i></span><span class="pl-sep" aria-hidden="true">/</span>' +
     '<button type="button" class="pl-nx">next <em></em><span aria-hidden="true">\u2192</span></button>';
   document.body.appendChild(el);
@@ -192,7 +196,7 @@ a{color:inherit;text-decoration:none}
     el.querySelector(".pl-t b").textContent = T[i].title; el.querySelector(".pl-t i").textContent = T[i].artist || "";
     var n = T[(i + 1) % T.length]; nx.querySelector("em").textContent = n.title; nx.setAttribute("aria-label", "next: " + n.title);
   }
-  function load(k, play) { i = (k + T.length) % T.length; au.src = T[i].src; show(); ring.style.strokeDashoffset = 144.51; if (play) au.play().catch(function () {}); }
+  function load(k, play) { i = (k + T.length) % T.length; au.src = T[i].src; show(); ring.style.strokeDashoffset = 0; if (play) au.play().catch(function () {}); }
   pp.addEventListener("click", function () { if (!au.src) load(i, true); else if (au.paused) au.play().catch(function () {}); else au.pause(); });
   nx.addEventListener("click", function () { load(i + 1, !au.paused || el.classList.contains("on")); });
   au.addEventListener("play", function () { el.classList.add("on"); pp.setAttribute("aria-label", "pause"); });

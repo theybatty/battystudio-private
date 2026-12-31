@@ -156,7 +156,8 @@
   /* ---- visitor view switch: a small outline pill (same language as the test bar), one step below the label meta size.
      Right edge on the logo lettering's right edge (same on scroll and grid); sits 8 design px under the strip's bottom line ---- */
   .bw-switch {
-    position: absolute; z-index: 110; right: var(--bw-switch-r, 0px); top: calc(100% - var(--bw-switch-h, 27px) + var(--k, 1) * 8px);
+    position: absolute; z-index: 120; right: var(--bw-switch-r, 0px); top: var(--bw-switch-top, calc(100% - var(--bw-switch-h, 27px) + var(--k, 1) * 8px));
+    isolation: isolate; transform: translateZ(0);   /* its own layer: Safari was painting the canvas edge over its top border */
     display: flex; align-items: center; padding: 0 .55em; font-size: max(10px, calc(var(--k, 1) * 9.5px)); letter-spacing: .01em; line-height: 1;
     background: var(--bw-bg); border: 1px solid rgba(0, 0, 0, .6); border-radius: 99px;   /* lighter than the frame lines: it's a control, not part of the grid */
   }
@@ -188,14 +189,14 @@
   .bw-feat .bw-i { width: .8em; height: .8em; translate: 0 var(--bw-glyph-drop, .08em); }   /* the live arrow is 11px next to 13px text */
   /* Readymag load animation, copied step for step: delay .7s · .8s ease-out fade in + move 3 right / 10 down ·
      then .5s ease-both steps of scale 90% / 100% (two pulses) */
-  .bw-work.bw-feat-in .bw-feat { opacity: 1; animation: bw-feat-in 2.8s linear backwards; }   /* starts after the nudge (see featIn) */
+  .bw-work.bw-feat-in .bw-feat { opacity: 1; scale: var(--bw-feat-rest, .935); animation: bw-feat-in 2.8s linear backwards; }   /* rests at the hover balloon's size (72/77) */   /* starts after the nudge (see featIn) */
   @keyframes bw-feat-in {
     0%      { opacity: 0; translate: calc(var(--k, 1) * -3px) calc(var(--k, 1) * -10px); scale: 1; animation-timing-function: ease-out; }
     28.571% { opacity: 1; translate: 0 0; scale: 1;   animation-timing-function: ease-in-out; }
     46.429% { scale: .9;  animation-timing-function: ease-in-out; }
     64.286% { scale: 1;   animation-timing-function: ease-in-out; }
     82.143% { scale: .9;  animation-timing-function: ease-in-out; }
-    100%    { opacity: 1; translate: 0 0; scale: 1; }
+    100%    { opacity: 1; translate: 0 0; scale: var(--bw-feat-rest, .935); }
   }
   .bw-featf { transition: opacity .7s ease .25s; }                       /* comes back slowly, after a beat, once the cursor leaves */
   html.bw-cur-on .bw-featf { opacity: 0; transition: opacity .2s; }        /* steps aside quickly */                     /* the cursor balloon takes over while you hover a tile */
@@ -243,11 +244,10 @@
   /* ---- cursor follower (mounted on <body>) ---- */
   .bw-cursor {
     position: fixed; left: 0; top: 0; z-index: 2147483000; pointer-events: none;
-    width: var(--bw-cur-w, 77px); height: var(--bw-cur-h, 76px); margin: 14px 0 0 14px;   /* offset below-right: never covers the click point */
-    padding-top: var(--bw-cur-pt, 10px);                                     /* same box, type and optical centre as "featured" */
-    display: flex; align-items: center; justify-content: center; gap: .25em; text-align: center; line-height: 1; white-space: nowrap;
+    width: var(--bw-cur, 104px); height: var(--bw-cur, 104px); margin: 14px 0 0 14px;   /* offset below-right: never covers the click point */
+    display: flex; align-items: center; justify-content: center; gap: .3em; text-align: center; line-height: 1; white-space: nowrap;
     -webkit-font-smoothing: antialiased;
-    font-family: var(--bw-font); font-weight: 438; font-size: var(--bw-cur-fs, 13px);
+    font-family: var(--bw-font); font-weight: 400; font-size: var(--bw-cur-fs, 13px);
     background: #000; color: var(--bw-balloon-ink);
     -webkit-mask: var(--bw-balloon) center / 100% 100% no-repeat; mask: var(--bw-balloon) center / 100% 100% no-repeat;
     opacity: 0; transform: scale(.4); transition: opacity .25s, transform .45s var(--bw-ease), background .25s;
@@ -256,7 +256,7 @@
   /* over dark parts of a tile the balloon turns lavender with black type (the page's own two colours, swapped) */
   .bw-cursor { transition: opacity .25s, transform .45s var(--bw-ease), background .3s, color .3s; }
   .bw-cursor.inv, .is-dark .bw-badge, .is-dark + .bw-featf .bw-feat { background: var(--bw-balloon-ink); color: #000; }
-  .bw-cursor .bw-i { width: .8em; height: .8em; translate: 0 var(--bw-glyph-drop, .08em); }   /* sit on the text's x-height centre, not the line box */
+  .bw-cursor .bw-i { width: .85em; height: .85em; translate: 0 var(--bw-glyph-drop, .1em); }   /* sit on the text's x-height centre, not the line box */
   @media (hover: none), (pointer: coarse) {
     .bw-cursor { display: none; }
     .bw-badge { display: none; }   /* touch: no balloon on every tile (it sat on top of the bat); plume keeps its "featured" */
@@ -266,8 +266,10 @@
   }
   /* phones: labels at a readable size with room around them, and the rule under them as heavy as the tile frames */
   @media (max-width: 639px) {
-    .bw-label { font-size: 15px; line-height: 20px; padding: 10px 16px 0 .8em; }
-    .bw-m { font-size: 12px; }
+    .bw-label { font-size: 15px; line-height: 20px; padding: 10px 16px 0 .8em; align-items: center; gap: 8px; }
+    .bw-m { display: none; }                                      /* the bracketed meta: not on phones */
+    .bw-label .bw-g { width: 20px; height: 20px; font-size: 13px; }    /* tap-sized cue, centred on the title */
+    .bw-float .bw-ov { translate: 0 14px; }                       /* the bat overhangs less, clear of the logo */
     .bw-work { --bw-line: 1.5px; }
   }
 
@@ -955,6 +957,13 @@
     }
   }
   function armIntro() {
+    // a reload remembers where the strip was scrolled, and phones put it back a moment after load (mid load-in):
+    // that was the snap-back. The page always opens on the first tile; anything the visitor does still wins.
+    var t0 = Date.now(); if (!touched) track.scrollLeft = 0;
+    track.addEventListener("scroll", function keep() {
+      if (Date.now() - t0 > 2500) return track.removeEventListener("scroll", keep);
+      if (!touched && !gliding && track.scrollLeft) track.scrollLeft = 0;
+    }, { passive: true });
     var k0 = OPTIONS.layout === "grid" && OPTIONS.gridMode === "page" ? (OPTIONS.gridIntro || OPTIONS.intro) : OPTIONS.intro;
     if (k0 === "none" || reduce || !INTRO[k0 === "deal" && OPTIONS.layout === "grid" ? "focus" : k0]) { setTimeout(introDone, 400); return; }
     var fallback = setTimeout(introDone, 3500);           // no GSAP on the page: just start
@@ -1029,6 +1038,8 @@
     var t = OPTIONS.textScale || 1;
     root.style.setProperty("--bw-top", TOP + "px");
     root.style.setProperty("--bw-switch-h", S + "px");
+    if (S) { var rt = root.getBoundingClientRect().top, fr = rt - Math.floor(rt);       // the strip itself can start on a fraction of a pixel
+      root.style.setProperty("--bw-switch-top", (Math.round(H - S + 8 * kk + fr) - fr).toFixed(3) + "px"); }   // so the pill's 1px border lands on a whole screen pixel
     root.style.setProperty("--bw-switch-r", OPTIONS.switchRight * kk + "px");          // lines up with the logo lettering's right edge
     root.style.setProperty("--bw-media-h", Math.max(60, mediaH) + "px");
     root.style.setProperty("--bw-label-h", L + "px");
@@ -1166,10 +1177,9 @@
     var c = document.querySelector(".bw-cursor");
     if (c) return;                                            // already running from another instance
     c = document.createElement("div"); c.className = "bw-cursor"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
-    // the cursor balloon is the "featured" balloon, size for size: 77x76 design px, 13px weight 438 (Readymag's widget)
-    function size() { var k = pageScale(), st = c.style;
-      st.setProperty("--bw-cur-w", Math.max(66, 77 * k).toFixed(1) + "px"); st.setProperty("--bw-cur-h", Math.max(65, 76 * k).toFixed(1) + "px");
-      st.setProperty("--bw-cur-fs", Math.max(11, 13 * k).toFixed(1) + "px"); st.setProperty("--bw-cur-pt", (10 * k).toFixed(1) + "px"); }
+    function size() { var k = pageScale(), cur = Math.round(Math.max(72, Math.min(126, 72 * k)));
+      c.style.setProperty("--bw-cur", cur + "px"); c.style.setProperty("--bw-cur-fs", Math.max(11, 10.5 * k).toFixed(1) + "px");
+      document.documentElement.style.setProperty("--bw-feat-rest", (cur / Math.max(66, 77 * k)).toFixed(3)); }   // featured settles to exactly this size
     size(); window.addEventListener("resize", size);
     var x = 0, y = 0, cx = 0, cy = 0, raf = 0;
     function loop() { cx += (x - cx) * .22; cy += (y - cy) * .22; c.style.translate = cx + "px " + cy + "px"; raf = requestAnimationFrame(loop); }
