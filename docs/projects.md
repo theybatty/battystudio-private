@@ -13,6 +13,8 @@ Every tile on the strip is one entry in the `PROJECTS` list near the top of `bui
   featured: true,                   // the black "featured" bubble (one project)
   dark: true,                       // very dark thumb: bubble and badge switch to lavender on it
   pixel: true,                      // pixel art / dither: scale with hard pixels, never blurred
+  intro: "pearl",                   // load-in on the strip: focus | signal | pearl | any lightbox effect (default dither)
+  tip: "view on framer",            // tooltip on the title under the tile
   fxPal: ["#e85d24", "#ddd5e9"],    // optional: colours for dither/bloom (otherwise taken from the images automatically)
   fx: "dither",                     // lightbox entrance: cascade | pixel | dissolve | fluid | mosaic | pushdown | scan | blinds | bloom | dither | hatch | bloomdither | none (plain fade)
   thumb: ASSET + "aspca/thumb.jpg",

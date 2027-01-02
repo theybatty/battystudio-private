@@ -134,22 +134,37 @@ a{color:inherit;text-decoration:none}
 .bw-ln{display:block;overflow:hidden;padding-bottom:.12em;margin-bottom:-.12em}.bw-li{display:block}   /* bio load-in: one mask per line */
 .ct-t{position:absolute;right:0;top:100%;margin-top:calc(var(--u) * 6);font-size:calc(var(--u) * 11);line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 .contact:has(a:hover) .ct-t,.contact a:focus-visible ~ .ct-t{opacity:.7}
-/* mini player: same type size and pill as the scroll/grid switch, bottom right */
-.pl{position:fixed;z-index:50;right:calc(var(--u) * 16);bottom:calc(var(--u) * 16);display:flex;align-items:center;gap:calc(var(--u) * 7);
-  padding:calc(var(--u) * 2) calc(var(--u) * 9) calc(var(--u) * 2) calc(var(--u) * 2);background:var(--page);border:1px solid rgba(0,0,0,.6);border-radius:99px;
-  font-size:max(10px,calc(var(--u) * 9.5));letter-spacing:.01em;line-height:1;white-space:nowrap}
+/* mini player: no container. A rule on top is the track's progress (fills in ink as it plays), bottom right, pinned to the window.
+   The title is drawn in Roanoke Script at the size where its x-height matches the 11px text beside it */
+.pl{position:fixed;z-index:50;right:calc(var(--u) * 16);bottom:calc(var(--u) * 16);display:flex;align-items:center;gap:calc(var(--u) * 11);
+  min-width:calc(var(--u) * 262);padding-top:calc(var(--u) * 10);border-top:var(--plw) solid rgba(0,0,0,.28);
+  font-size:max(11px,calc(var(--u) * 11));letter-spacing:.01em;line-height:1;white-space:nowrap;--plw:max(1px,calc(var(--u) * 1.25))}
+.pl-bar{position:absolute;left:0;top:calc(var(--plw) * -1.5);height:calc(var(--plw) * 2);width:0;background:var(--ink);pointer-events:none}
 .pl button,.pl a{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-.pl-pp{width:max(22px,calc(var(--u) * 22));height:max(22px,calc(var(--u) * 22));display:block}
-.pl-pp svg{display:block;width:100%;height:100%;overflow:visible}
+.pl .pl-pp{width:max(30px,calc(var(--u) * 30));height:max(30px,calc(var(--u) * 30));flex:none;display:flex;align-items:center;justify-content:center;
+  border:max(1.5px,calc(var(--u) * 1.6)) solid var(--ink)}
+.pl-pp svg{display:block;width:52%;height:52%}
 .pl-pp .pa{display:none}.pl.on .pl-pp .pa{display:inline}.pl.on .pl-pp .pl-i{display:none}
+.pl-t{flex:1;display:flex;align-items:center;gap:.35em}
 .pl-k{opacity:.5}
 .pl-t b{font-weight:438}
-.pl-nx{display:flex;align-items:center;gap:.35em;opacity:.7}.pl-nx:hover,.pl-nx:focus-visible{opacity:1}
-.pl-nx svg{width:1em;height:1em;display:block}
-.pl-nx em{font-style:normal;order:-1;max-width:0;overflow:hidden;opacity:.7;transition:max-width .45s cubic-bezier(.2,.7,.2,1)}
-.pl-nx:hover em,.pl-nx:focus-visible em{max-width:12em}
-.pl-all{display:block;opacity:.7;padding-left:calc(var(--u) * 7)!important;border-left:1px solid rgba(0,0,0,.25)!important}.pl-all:hover{opacity:1}
-.pl-all .ico{width:max(14px,calc(var(--u) * 12));height:max(14px,calc(var(--u) * 12));display:block}
+.pl-t .pl-scr{position:relative;display:block;width:calc(var(--u) * var(--w));height:1em}   /* takes no more height than the text */
+.pl-scr svg{position:absolute;left:0;top:50%;width:100%;height:calc(var(--u) * (var(--a) + var(--d)));overflow:visible;
+  translate:0 calc(-50% + var(--u) * ((var(--d) - var(--a)) / 2 + 3))}   /* its x-height centred on the text's (3 = half Roanoke's x-height at this size) */
+.pl-nx{display:flex;align-items:center;opacity:.85}.pl-nx:hover,.pl-nx:focus-visible{opacity:1}
+.pl-nx svg{width:max(15px,calc(var(--u) * 15));height:max(15px,calc(var(--u) * 15));display:block}
+.pl-all{display:block;opacity:.85}.pl-all:hover{opacity:1}
+.pl-all .ico{width:max(17px,calc(var(--u) * 17));height:max(17px,calc(var(--u) * 17));display:block}
+/* tooltip: [data-tip] on anything. Square ink block, small page-coloured text, no arrow, no shadow. Waits .35s the first time, then shows at once
+   while you move between tips (as native tooltips do) */
+.tt{position:fixed;z-index:2147483600;left:0;top:0;pointer-events:none;background:var(--ink);color:var(--page);
+  font:500 max(9px,calc(var(--u) * 7.5))/1 "Inter Tight",system-ui,sans-serif;letter-spacing:.02em;padding:.78em .72em;border-radius:0;white-space:nowrap;
+  text-box:trim-both ex alphabetic;
+  opacity:0;translate:0 3px;transition:opacity .14s,translate .14s cubic-bezier(.2,.7,.2,1)}
+.tt::after{content:"";position:absolute;right:0;top:calc(100% - .5px);width:max(6px,calc(var(--u) * 6));height:max(6px,calc(var(--u) * 6));
+  background:var(--ink);clip-path:polygon(0 0,100% 0,100% 100%)}   /* the tooltip's right edge carries on down into a point */
+.tt.on{opacity:1;translate:0 0}
+@supports not (text-box:trim-both ex alphabetic){.tt{padding:.47em .72em .5em}}   /* older browsers: the same optical balance by hand (measured) */
 @media (max-width:640px){.tz,.ct-t,.pl{display:none}}
 </style></head><body>
 <header class="mh"><div class="mh-logo"><span class="vh">batty.studio</span><!--LETTER:logo--></div>
@@ -239,7 +254,7 @@ window.BW_SEQ = (function () {
   var SEQ = {
     // z (default): follows the eye's Z path. Strip (top, left to right) -> bio (bottom left, quiet rise) -> logo inks in alone (bottom right,
     // where the eye comes to rest) -> featured balloon last (it drops, the strongest pull, so it goes when everything else is still)
-    z:   { deal: 0,   logo: 2.0, inkBlur: 9, inkWarp: 7, inkDur: 1.6, inkScale: .9, bio: 1.0, bioDur: .9, bioStag: .1, feat: 2600 },
+    z:   { deal: 0,   logo: 2.4, inkBlur: 9, inkWarp: 7, inkDur: 1.6, inkScale: .9, bio: .6, bioDur: .9, bioStag: .1, feat: 2000 },   // bio lands ~1.8s, then ~.6s of stillness before the logo
     now: { deal: 0,   logo: .9, inkBlur: 5, inkWarp: 3, inkDur: 1.5, inkScale: .94, bio: 1.6, feat: 1600 },
     a:   { deal: 1.3, logo: .2, inkBlur: 9, inkWarp: 7, inkDur: 2.0, inkScale: .9,  bio: 2.1, feat: 1400 },   // logo first, alone; the page waits for it
     b:   { deal: 0,   logo: 2.0, inkBlur: 9, inkWarp: 7, inkDur: 2.0, inkScale: .9, bio: .9,  feat: 2800 }    // everything settles, then the logo inks in last
@@ -319,31 +334,54 @@ window.BW_SEQ = (function () {
     ct.addEventListener("mouseenter", local); ct.addEventListener("focus", local);
   }
 })();
+/* tooltips: any element with data-tip. Above the element, right edges lined up with it */
+(function () {
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  var tt = document.createElement("div"), warm = 0, t = null; tt.className = "tt"; tt.setAttribute("aria-hidden", "true"); document.body.appendChild(tt);
+  function place(el) {
+    var r = el.getBoundingClientRect(), w = tt.offsetWidth, h = tt.offsetHeight, g = innerWidth / 1026 * 7;
+    var bar = el.closest(".pl"); if (bar) r = { left: r.left, width: r.width, right: r.right, top: bar.getBoundingClientRect().top };   // player: clear its top rule
+    var x = r.left + r.width - w; x = Math.max(8, Math.min(innerWidth - w - 8, x));   // right edges line up with the element's
+    tt.style.left = x + "px"; tt.style.top = (r.top - h - g) + "px";
+  }
+  document.addEventListener("pointerover", function (e) {
+    var el = e.target.closest && e.target.closest("[data-tip]"); if (!el) return;
+    tt.textContent = el.getAttribute("data-tip"); place(el); clearTimeout(t);
+    t = setTimeout(function () { tt.classList.add("on"); warm = Date.now(); }, Date.now() - warm < 600 ? 0 : 350);
+  });
+  document.addEventListener("pointerout", function (e) {
+    var el = e.target.closest && e.target.closest("[data-tip]"); if (!el || el.contains(e.relatedTarget)) return;
+    clearTimeout(t); if (tt.classList.contains("on")) warm = Date.now(); tt.classList.remove("on");
+  });
+  addEventListener("scroll", function () { clearTimeout(t); tt.classList.remove("on"); }, { passive: true });
+})();
 /* mini player: only when there are tracks (window.BW_TRACKS = [{title, artist, src}]). Never autoplays. */
 (function () {
   var T = window.BW_TRACKS || []; if (!T.length) return;
   var i = 0, au = new Audio(); au.preload = "none";
   var el = document.createElement("div"); el.className = "pl"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "music player");
-  el.innerHTML = '<button type="button" class="pl-pp" aria-label="play"><svg viewBox="0 0 56 56" fill="none" aria-hidden="true">' +   // the tiles' play button, path for path
-    '<path class="pl-i" d="M21 34.7V21.3c0-2.33 2.54-3.77 4.54-2.57l11.17 6.7c1.94 1.17 1.94 3.98 0 5.15l-11.17 6.7c-2 1.2-4.54-.24-4.54-2.57Z" fill="currentColor" stroke="currentColor" stroke-width="2"/>' +
-    '<path class="pa" d="M23 20v16M33 20v16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-    '<circle cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" opacity=".1"/>' +
-    '<circle class="ring" cx="28" cy="28" r="23" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="144.51" stroke-dashoffset="0" transform="rotate(-90 28 28)"/></svg></button>' +
+  el.innerHTML = '<button type="button" class="pl-pp" aria-label="play"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">' +   // one icon set: 16 grid, filled, same corner radius
+    '<path class="pl-i" d="M5.2 3.6v8.8a.8.8 0 0 0 1.22.68l7.04-4.4a.8.8 0 0 0 0-1.36L6.42 2.92A.8.8 0 0 0 5.2 3.6Z"/><g class="pa"><rect x="4" y="3" width="2.8" height="10" rx=".7"/><rect x="9.2" y="3" width="2.8" height="10" rx=".7"/></g>' +
+    '</svg></button><i class="pl-bar" aria-hidden="true"></i>' +
     '<span class="pl-t"><span class="pl-k">my music:</span> <b></b></span>' +
-    (T.length > 1 ? '<button type="button" class="pl-nx"><em></em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4.2v7.6c0 .55.6.88 1.06.58l5.6-3.8a.7.7 0 0 0 0-1.16l-5.6-3.8C4.6 3.32 4 3.65 4 4.2Z" fill="currentColor"/><path d="M12.5 4v8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>' : '') +
-    '<a class="pl-all" href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener" aria-label="all tracks on subvert" title="all tracks on subvert">' + document.getElementById("ico-subvert").innerHTML + '</a>';
+    (T.length > 1 ? '<button type="button" class="pl-nx"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.8 3.9v8.2a.8.8 0 0 0 1.22.68l6.08-4.1a.8.8 0 0 0 0-1.36L4.02 3.22a.8.8 0 0 0-1.22.68Z"/><rect x="11.2" y="3" width="2.4" height="10" rx=".7"/></svg></button>' : '') +
+    '<a class="pl-all" href="https://www.subvert.fm/darkcore-truth/ungated" target="_blank" rel="noopener" aria-label="all tracks on subvert" data-tip="all tracks on subvert">' + document.getElementById("ico-subvert").innerHTML + '</a>';
   document.body.appendChild(el);
-  var pp = el.querySelector(".pl-pp"), ring = el.querySelector(".ring"), nx = el.querySelector(".pl-nx");
+  var pp = el.querySelector(".pl-pp"), bar = el.querySelector(".pl-bar"), nx = el.querySelector(".pl-nx");
   function show() {
-    el.querySelector(".pl-t b").textContent = T[i].title;
-    if (nx) { var n = T[(i + 1) % T.length]; nx.querySelector("em").textContent = n.title; nx.setAttribute("aria-label", "next: " + n.title); }
+    var b = el.querySelector(".pl-t b"), sc = T[i].script;
+    if (sc) { b.innerHTML = sc.svg + '<span class="vh">' + T[i].title + "</span>"; b.className = "pl-scr";   // the title in Roanoke (outlined at build time)
+      b.style.setProperty("--w", sc.w); b.style.setProperty("--a", sc.asc); b.style.setProperty("--d", sc.desc); }
+    else { b.textContent = T[i].title; b.className = ""; }
+    if (nx) { var n = T[(i + 1) % T.length]; nx.setAttribute("data-tip", "next: " + n.title); nx.setAttribute("aria-label", "next: " + n.title);
+      if (nx.matches(":hover")) nx.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); }   // the next title shows as a tooltip (refreshed after a skip)
   }
-  function load(k, play) { i = (k + T.length) % T.length; au.src = T[i].src; au.load(); show(); ring.style.strokeDashoffset = 0; if (play) au.play().catch(function () {}); }   // load(): Safari ignores play() right after a src change without it
+  function load(k, play) { i = (k + T.length) % T.length; au.src = T[i].src; au.load(); show(); bar.style.width = 0; if (play) au.play().catch(function () {}); }   // load(): Safari ignores play() right after a src change without it
   pp.addEventListener("click", function () { if (!au.src) load(i, true); else if (au.paused) au.play().catch(function () {}); else au.pause(); });
   if (nx) nx.addEventListener("click", function () { load(i + 1, !au.paused || el.classList.contains("on")); });
   au.addEventListener("play", function () { el.classList.add("on"); pp.setAttribute("aria-label", "pause"); });
   au.addEventListener("pause", function () { el.classList.remove("on"); pp.setAttribute("aria-label", "play"); });
-  au.addEventListener("timeupdate", function () { if (au.duration) ring.style.strokeDashoffset = 144.51 * (1 - au.currentTime / au.duration); });
+  au.addEventListener("timeupdate", function () { if (au.duration) bar.style.width = (au.currentTime / au.duration * 100).toFixed(2) + "%"; });
   au.addEventListener("ended", function () { load(i + 1, true); });
   // never cover the footer: once the footer's top line scrolls up to the player, the player rides up with it
   var rule = document.querySelector(".rule.foot");

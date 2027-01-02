@@ -31,12 +31,15 @@ def outline(text, size, spacing):
         x += pos.x_advance * k + spacing                               # CSS adds letter-spacing after every glyph
     return pen.getCommands(), x, asc, desc
 
-os.makedirs(OUT, exist_ok=True); meta = {}
-for name, (text, size, spacing) in JOBS.items():
-    d, w, asc, desc = outline(text, size, spacing)
-    vb = '0 %.2f %.2f %.2f' % (-asc, w, asc + desc)
-    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" fill="currentColor"><path d="%s"/></svg>' % (vb, d)
-    open(os.path.join(OUT, name + '.svg'), 'w').write(svg)
-    meta[name] = {'text': text, 'size': size, 'width': round(w, 2), 'ascent': round(asc, 2), 'descent': round(desc, 2), 'viewBox': vb}
-    print(name, meta[name])
-json.dump(meta, open(os.path.join(OUT, 'lettering.json'), 'w'), indent=1)
+def main():
+  os.makedirs(OUT, exist_ok=True); meta = {}
+  for name, (text, size, spacing) in JOBS.items():
+      d, w, asc, desc = outline(text, size, spacing)
+      vb = '0 %.2f %.2f %.2f' % (-asc, w, asc + desc)
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" fill="currentColor"><path d="%s"/></svg>' % (vb, d)
+      open(os.path.join(OUT, name + '.svg'), 'w').write(svg)
+      meta[name] = {'text': text, 'size': size, 'width': round(w, 2), 'ascent': round(asc, 2), 'descent': round(desc, 2), 'viewBox': vb}
+      print(name, meta[name])
+  json.dump(meta, open(os.path.join(OUT, 'lettering.json'), 'w'), indent=1)
+
+if __name__ == '__main__': main()

@@ -107,10 +107,10 @@ for _, png, rel in jobs:
 
 # --- PROJECTS blocks, all paths relative to ASSET ---
 STRIP = '''  var PROJECTS = [
-    { slug: "digital-aura", title: "digital aura", meta: "framer template", type: "case",
+    { slug: "digital-aura", title: "digital aura", meta: "framer demo", type: "case", intro: "focus", tip: "view on framer",
       href: "https://digital-aura-demo.framer.website/", newTab: true, cursor: "visit",
       thumb: ASSET + "cubeflow/thumb-2.jpg" },
-    { slug: "batty-sound", title: "batty.sound", meta: "subvert.fm", type: "case",
+    { slug: "batty-sound", title: "batty.sound", meta: "subvert.fm", type: "case", intro: "signal", tip: "listen on subvert",
       href: "https://www.subvert.fm/darkcore-truth/ungated", newTab: true, cursor: "listen",   // same link as "my music"
       thumb: ASSET + "batty-sound/thumb-2.jpg",
       // the bat inside the tile (scrolls with it). Delete this line to keep the bat a Readymag widget.
@@ -118,10 +118,10 @@ STRIP = '''  var PROJECTS = [
       // first frame = the one showing before and after hover: bat-1, the heaviest line weight
       overlay: { float: true, frames: [ ASSET + "shared/bat-1.webp", ASSET + "shared/bat-2.webp", ASSET + "shared/bat-3.webp", ASSET + "shared/bat-4.webp" ],
                  fps: 12, left: "36.04%", top: "-7.54%", width: "80.07%" } },   // 9 design px down + right: clear of "FL"
-    { slug: "plume", title: "plume", meta: "case study", type: "case", featured: true, cursor: "featured",   // the cursor takes over the bubble's word
+    { slug: "plume", title: "plume", meta: "case study", type: "case", featured: true, cursor: "featured", intro: "pearl",   // the cursor takes over the bubble's word
       href: "/plume", thumb: ASSET + "plume/thumb-2.jpg" },
     // fx: how the lightbox opens from this tile (cascade | pixel | dissolve | fluid | mosaic | pushdown | scan | blinds | bloom | dither | hatch | bloomdither). Leave it out for the default (cascade).
-    { slug: "aspca", title: "aspca", meta: "a/b pushdown", type: "lightbox", dark: true, fx: "dither",
+    { slug: "aspca", title: "aspca", meta: "a/b pushdown", type: "lightbox", dark: true, fx: "bloomdither",
       thumb: ASSET + "aspca/thumb.jpg", images: [ ASSET + "aspca/01.jpg" ] },
     { slug: "slowly-slowly", title: "slowly slowly", meta: "brand tiles", type: "lightbox", pixel: true, fx: "pixel",   // dithered art: scale it up with hard pixels
       thumb: ASSET + "slowly-slowly/thumb.jpg", images: [ ASSET + "slowly-slowly/01.jpg" ] },
@@ -239,13 +239,25 @@ if os.path.isdir('brand/audio'):
                 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', 'brand/audio/' + f, '-codec:a', 'libmp3lame', '-b:a', '192k', cache], check=True)   # ~1.4 MB a minute
             shutil.copyfile(cache, dst)
         REAL_TRACKS.append({'title': t['title'], 'src': 'assets/audio/' + slug + '.mp3'})
+# track titles are drawn in Roanoke Script for the player, outlined here (like the logo), so the page never needs the font.
+# Size: Roanoke's x-height is ~0.185 em, Inter Tight's ~0.545, so at 32.4 design px its x-height matches the player's 11px text.
+SCRIPT_SIZE = 32.4
+def script_svg(title):
+    if not os.path.exists('brand/fonts/RoanokeScript.ttf'): return None
+    import make_lettering
+    d, w, asc, desc = make_lettering.outline(title, SCRIPT_SIZE, -0.3)
+    return {'svg': '<svg viewBox="0 %.2f %.2f %.2f" fill="currentColor" aria-hidden="true"><path d="%s"/></svg>' % (-asc, w, asc + desc, d),
+            'w': round(w, 2), 'asc': round(asc, 2), 'desc': round(desc, 2)}
+for t in REAL_TRACKS:
+    sv = script_svg(t['title'])
+    if sv: t['script'] = sv
 TEST_TRACKS = []
 for n, (hz, name) in enumerate(((220, 'test tone a'), (277, 'test tone b'), (330, 'test tone c')), 1):
     out = os.path.join(OUT, 'assets/audio/test-%d.mp3' % n); os.makedirs(os.path.dirname(out), exist_ok=True)
     if shutil.which('ffmpeg'):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=%d:duration=12' % hz, '-af', 'volume=0.15,afade=t=in:d=0.3,afade=t=out:st=11.5:d=0.5',
                         '-ac', '1', '-b:a', '32k', out], check=True)
-        TEST_TRACKS.append({'title': name, 'src': 'assets/audio/test-%d.mp3' % n})
+        TEST_TRACKS.append({'title': name, 'src': 'assets/audio/test-%d.mp3' % n, **({'script': script_svg(name)} if script_svg(name) else {})})
 TRACKS_TEST_JS = '/*TRACKS*/' + json.dumps(TEST_TRACKS)
 TRACKS_REAL_JS = '/*TRACKS*/' + json.dumps(REAL_TRACKS)
 assert '/*TRACKS*/[]' in shell

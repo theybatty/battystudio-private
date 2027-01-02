@@ -104,3 +104,24 @@ exactly where the canvas drew it) and the canvas fades out over 0.18s.
   error). The code catches it and falls back. That's why the test server (`python3 -m http.server`) is needed locally.
 - **Same idea, two coordinate systems:** positions are in CSS pixels (`uV` = viewport size) and only converted to WebGL's
   −1…1 at the very end of the vertex shader. Texture coordinates run 0…1 with 0 at the top (no `UNPACK_FLIP_Y`).
+
+## The strip's load-in uses the same shader
+
+`tileFx()` borrows the lightbox canvas for the page's first seconds. It sits inside the strip (absolute, z-index 50), and
+every frame draws each tile on screen as one rectangle, inside its 1.25px frame, with the same per-pixel program:
+
+- `uA` is a 1×1 texture of the tile's plain background, `uB` is the thumb, cropped like the tile (`uCropB`). So any
+  lightbox effect also works as a load-in ("from nothing to the picture"): `dither` is the default.
+- Each project picks its own with `intro:` (see `docs/projects.md`). Tiles start 0.16s apart, each takes 1.3s, then the
+  canvas fades off the real pictures in 0.3s.
+- The three custom ones share a rule: no per-frame randomness (it reads as choppy, old video). Each move is one eased
+  curve, `k = 1 - (1 - progress)^3`, and `a = 1 - k` fades every effect term out, so the last frame is the picture.
+- `focus` (digital aura): `BL()` (a 24-sample soft blur) with a radius that clears from the subject outwards, so the
+  edges sharpen last, like the image's own progressive blur; the picture also settles from 5% larger, and a little lift
+  of the exposure fades. (First version was `gloss`, with a diagonal streak: cut.)
+- `signal` (batty.sound): 9 horizontal slices (their edges wobble a little along smooth noise), each with one fixed
+  sideways offset from `h()` that shrinks with `a²`, so they slide home instead of jittering. The copies to each side
+  are turned to luminance and tinted with the picture's most saturated colour (`uAcc`): its own red fringes. Soft
+  sine scanlines fade out.
+- `pearl` (plume): a double exposure settling, as in the case study header: a pale, desaturated copy off to the right (its darks read as grey ghosts) slides into register, some columns (picked by smooth noise) are stretched downward like wet paint and draw back up, and a lavender wash and a faint thin-film sheen lift off.
+  pearl white) that lifts with `a²`, a lavender multiply, and a faint cosine-palette thin-film sheen that peaks halfway.
