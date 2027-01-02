@@ -998,19 +998,19 @@
       tl.eventCallback("onComplete", introDone);              // the video starts on its poster, then plays once it has landed
       tl.pause(0);                                                   // hidden until the strip scrolls into view
       var io = new IntersectionObserver(function (ents) {
-        if (ents.some(function (e) { return e.isIntersecting; })) { io.disconnect(); tl.play(0); }
+        if (ents.some(function (e) { return e.isIntersecting; })) { io.disconnect(); var dd = +((window.BW_SEQ || {}).deal) || 0; dd ? gs.delayedCall(dd, function () { tl.play(0); }) : tl.play(0); }
       }, { threshold: 0.25 });
       io.observe(root);
     });
   }
   // load sequence: tiles deal in -> "featured" drops in + pulses (look here first) -> the visitor pauses -> the strip nudges
   // the page's load-in, in order: tiles deal (0-1.2s) -> logo inks in (0.9s) -> bio lines rise (1.6s) -> "featured" drops in (~2.8s) -> nudge when idle
-  var FEAT_DELAY = 1600;                                             // ms after the deal lands, so the logo and bio get their moment first
+  function featDelay() { return +((window.BW_SEQ || {}).feat) || 1600; }   // read late: the page's timing (BW_SEQ) may be set after this script                                             // ms after the deal lands, so the logo and bio get their moment first
   var FEAT_MS = 2800;                                                // length of the featured animation (CSS bw-feat-in)
   var NUDGE_IDLE = 2500;                                             // ms of no mouse / scroll / keys before the nudge plays
   function introDone() {
     releaseVideos(); if (GL) GL.introDone = true;
-    setTimeout(function () { root.classList.add("bw-feat-in"); }, FEAT_DELAY);
+    setTimeout(function () { root.classList.add("bw-feat-in"); }, featDelay());
     if (!OPTIONS.dragHint || reduce || touched || root.getAttribute("data-layout") !== "rail" || maxScroll() < 4) return;
     // wait for featured to finish, then for the visitor to go still; any activity restarts the wait. Plays once at most.
     var idleT = 0, done = false, evs = ["pointermove", "scroll", "wheel", "keydown", "touchstart"];
@@ -1023,7 +1023,7 @@
         onComplete: function () { gliding = false; glide = null; } });
     }
     setTimeout(function () { if (touched) return; evs.forEach(function (ev) { addEventListener(ev, arm, { capture: true, passive: true }); }); arm(); },
-      FEAT_DELAY + (document.querySelector(".bw-feat") ? FEAT_MS : 0));
+      featDelay() + (document.querySelector(".bw-feat") ? FEAT_MS : 0));
   }
   function whenGsap(cb) {
     var n = 0; (function wait() { if (window.gsap) return cb(window.gsap); if (++n < 40) setTimeout(wait, 75); })();   // up to 3s

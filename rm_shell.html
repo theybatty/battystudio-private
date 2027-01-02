@@ -234,8 +234,19 @@ document.addEventListener("click", function (e) {
 /* load-in for the logo and the intro text (desktop). Logo: the plume headline's GSAP blur-in (blur 20px -> 0, 1.5s, power2.out),
    but the blur runs through a threshold, so the letters wick in with inky edges instead of focusing like a lens. The filter comes
    off when it lands, so the logo stays crisp. Bio: the plume page's text load-in (fade + 15 design px rise, 1.4s). */
+/* load-in timing, one place for the whole page (seconds; feat in ms after the strip lands). ?seq=a / ?seq=b tries the alternatives */
+window.BW_SEQ = (function () {
+  var SEQ = {
+    now: { deal: 0,   logo: .9, inkBlur: 5, inkWarp: 3, inkDur: 1.5, inkScale: .94, bio: 1.6, feat: 1600 },
+    a:   { deal: 1.3, logo: .2, inkBlur: 9, inkWarp: 7, inkDur: 2.0, inkScale: .9,  bio: 2.1, feat: 1400 },   // logo first, alone; the page waits for it
+    b:   { deal: 0,   logo: 2.0, inkBlur: 9, inkWarp: 7, inkDur: 2.0, inkScale: .9, bio: .9,  feat: 2800 }    // everything settles, then the logo inks in last
+  };
+  var q = (location.search.match(/[?&]seq=([a-z]+)/) || [])[1];
+  return SEQ[q] || SEQ.now;
+})();
 (function () {
   if (innerWidth <= 640 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var Q = window.BW_SEQ;
   var logo = document.querySelector(".logo .lt"), bio = document.querySelector(".bio"), u = innerWidth / 1026;
   if (logo) logo.style.opacity = 0;
   if (bio) bio.style.visibility = "hidden";
@@ -244,10 +255,10 @@ document.addEventListener("click", function (e) {
     function seen(el, fn) { if (!el) return; var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); fn(); } }, { threshold: .3 }); io.observe(el); }
     seen(logo, function () {
       logo.style.filter = "url(#bw-ink)";
-      gs.timeline({ delay: .9, onComplete: function () { logo.style.filter = ""; } })   // as the tiles land
-        .fromTo(logo, { opacity: 0, scale: .94, transformOrigin: "50% 60%" }, { opacity: 1, scale: 1, duration: 1.5, ease: "power2.out", clearProps: "transform,transformOrigin" }, 0)
-        .fromTo(blur, { attr: { stdDeviation: 5 } }, { attr: { stdDeviation: 0 }, duration: 1.5, ease: "power2.out" }, 0)
-        .fromTo(disp, { attr: { scale: 3 } }, { attr: { scale: 0 }, duration: 1.5, ease: "power2.out" }, 0);
+      gs.timeline({ delay: Q.logo, onComplete: function () { logo.style.filter = ""; } })
+        .fromTo(logo, { opacity: 0, scale: Q.inkScale, transformOrigin: "50% 60%" }, { opacity: 1, scale: 1, duration: Q.inkDur, ease: "power2.out", clearProps: "transform,transformOrigin" }, 0)
+        .fromTo(blur, { attr: { stdDeviation: Q.inkBlur } }, { attr: { stdDeviation: 0 }, duration: Q.inkDur, ease: "power2.out" }, 0)
+        .fromTo(disp, { attr: { scale: Q.inkWarp } }, { attr: { scale: 0 }, duration: Q.inkDur, ease: "power2.out" }, 0);
     });
     // bio: each line rises out of its own mask, one after another; the original markup comes back when it lands
     seen(bio, function () { (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {   // measure lines with the real font
@@ -259,7 +270,7 @@ document.addEventListener("click", function (e) {
       bio.querySelectorAll(".bw-wd").forEach(function (w) { if (w.offsetTop !== top) { top = w.offsetTop; lines.push([]); } lines[lines.length - 1].push(w.innerHTML); });
       bio.innerHTML = lines.map(function (l) { return '<span class="bw-ln"><span class="bw-li">' + l.join(" ") + "</span></span>"; }).join("");
       bio.style.visibility = "";
-      gs.fromTo(bio.querySelectorAll(".bw-li"), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.2, ease: "power3.out", stagger: .14, delay: 1.6,
+      gs.fromTo(bio.querySelectorAll(".bw-li"), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.2, ease: "power3.out", stagger: .14, delay: Q.bio,
         onComplete: function () { bio.innerHTML = html; } });
     }); });
   }
