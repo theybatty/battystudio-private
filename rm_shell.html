@@ -237,12 +237,15 @@ document.addEventListener("click", function (e) {
 /* load-in timing, one place for the whole page (seconds; feat in ms after the strip lands). ?seq=a / ?seq=b tries the alternatives */
 window.BW_SEQ = (function () {
   var SEQ = {
+    // z (default): follows the eye's Z path. Strip (top, left to right) -> bio (bottom left, quiet rise) -> logo inks in alone (bottom right,
+    // where the eye comes to rest) -> featured balloon last (it drops, the strongest pull, so it goes when everything else is still)
+    z:   { deal: 0,   logo: 2.0, inkBlur: 9, inkWarp: 7, inkDur: 1.6, inkScale: .9, bio: 1.0, bioDur: .9, bioStag: .1, feat: 2600 },
     now: { deal: 0,   logo: .9, inkBlur: 5, inkWarp: 3, inkDur: 1.5, inkScale: .94, bio: 1.6, feat: 1600 },
     a:   { deal: 1.3, logo: .2, inkBlur: 9, inkWarp: 7, inkDur: 2.0, inkScale: .9,  bio: 2.1, feat: 1400 },   // logo first, alone; the page waits for it
     b:   { deal: 0,   logo: 2.0, inkBlur: 9, inkWarp: 7, inkDur: 2.0, inkScale: .9, bio: .9,  feat: 2800 }    // everything settles, then the logo inks in last
   };
   var q = (location.search.match(/[?&]seq=([a-z]+)/) || [])[1];
-  return SEQ[q] || SEQ.now;
+  return SEQ[q] || SEQ.z;
 })();
 (function () {
   if (innerWidth <= 640 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -270,7 +273,7 @@ window.BW_SEQ = (function () {
       bio.querySelectorAll(".bw-wd").forEach(function (w) { if (w.offsetTop !== top) { top = w.offsetTop; lines.push([]); } lines[lines.length - 1].push(w.innerHTML); });
       bio.innerHTML = lines.map(function (l) { return '<span class="bw-ln"><span class="bw-li">' + l.join(" ") + "</span></span>"; }).join("");
       bio.style.visibility = "";
-      gs.fromTo(bio.querySelectorAll(".bw-li"), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 1.2, ease: "power3.out", stagger: .14, delay: Q.bio,
+      gs.fromTo(bio.querySelectorAll(".bw-li"), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: Q.bioDur || 1.2, ease: "power3.out", stagger: Q.bioStag || .14, delay: Q.bio,
         onComplete: function () { bio.innerHTML = html; } });
     }); });
   }
