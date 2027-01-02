@@ -64,9 +64,16 @@ hint of perspective. Past 90° (`cos < 0`) the back face shows, which samples th
   The bright parts of the blur (`max(blur - .35, 0)`) are added back on top (that's what makes light "bloom"), and a
   screen blend with the page lavender washes it out near the click. As the rings shrink to nothing the image is sharp.
 - `dither`: a Bayer matrix (`b8`, an 8×8 grid of thresholds built from a tiny 2×2 one) gives every 2px cell a fixed
-  number. Cells switch to the image when the front passes their number, which is an ordered pattern, not random like
-  `dissolve`. The colour is also posterised through the same matrix (`floor(c·L + t)/L`), starting with 1 level per
-  channel and rising to 24, so the image arrives as a coarse print and gains tones until it's the real thing.
+  number. Cells switch to the image when the front passes their number: an ordered pattern, not random like `dissolve`.
+  The colours come from the images themselves: `fxPalette()` shrinks the thumb and the full image to 40×40, runs k-means
+  (8 clusters, most common first) and sends them as `uPal`. Each pixel finds its two nearest palette colours and the
+  Bayer number picks between them, so it reads as a print in the project's own inks. The palette starts at 3 colours,
+  grows to 8, then fades into the real image. A project can set its own with `fxPal: ["#e85d24", …]`.
+- `bloom`: the glow colour (`uTint`) is the lightest colour of that same palette, so it glows in the thumb's own light
+  tone instead of white.
+- `bloomdither`: dither with a glow on top. The glow uses the same ring blur as `bloom`, but on the two source images
+  (not the dithered pixels, which would cost 12× the work), and it peaks earlier (`uP·1.35`), so the print is clear of it
+  before it resolves.
 - `hatch`: `fract((x + y) / 9px)` gives diagonal stripes 9px apart. A stripe shows the image where that value is below
   the front, so the lines start as hairlines and thicken until they touch; subtracting time makes them drift.
 
